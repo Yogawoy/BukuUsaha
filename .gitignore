@@ -1,0 +1,34 @@
+# Dependencies
+node_modules/
+
+# Expo & Mobile Builds
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+umkm-mobile/ios/
+umkm-mobile/android/
+.kotlin/
+.metro-health-check*
+
+# Secrets & Environment Variables
+.env
+.env.*
+!.env.example
+*.jks
+*.p8
+*.p12
+*.key
+*.pem
+*.mobileprovision
+
+# TypeScript & Logs
+*.tsbuildinfo
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# OS & Duplicate Scratch Files
+.DS_Store
+Thumbs.db
+design (2).md
