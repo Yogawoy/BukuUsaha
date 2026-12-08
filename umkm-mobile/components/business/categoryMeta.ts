@@ -35,13 +35,13 @@ export const BUSINESS_CATEGORY_GRID_ROWS: [
   [
     {
       value: 'FNB',
-      title: 'Kuliner / F&B',
+      title: 'Kuliner',
       examples: 'Warung makan, kopi, bakery',
       icon: UtensilsCrossed,
     },
     {
       value: 'RETAIL',
-      title: 'Retail / Dagang',
+      title: 'Retail',
       examples: 'Kelontong, fesyen, reseller',
       icon: ShoppingBag,
     },
@@ -49,7 +49,7 @@ export const BUSINESS_CATEGORY_GRID_ROWS: [
   [
     {
       value: 'SERVICE',
-      title: 'Jasa / Layanan',
+      title: 'Jasa',
       examples: 'Laundry, bengkel, potong rambut',
       icon: Wrench,
     },

@@ -9,9 +9,12 @@
     "userInterfaceStyle": "light",
     "backgroundColor": "#F6F8F9",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "userInterfaceStyle": "light"
     },
     "android": {
+      "userInterfaceStyle": "light",
+      "backgroundColor": "#F6F8F9",
       "adaptiveIcon": {
         "backgroundColor": "#0B6B4F",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -35,7 +38,8 @@
           "imageWidth": 140
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      "./plugins/withDisableForceDark"
     ]
   }
 }

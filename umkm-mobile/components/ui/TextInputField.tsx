@@ -53,14 +53,28 @@ export function TextInputField({
 
   const bgClass = editable ? 'bg-surface' : 'bg-subtle';
 
+  const resolvedBorderColor = error
+    ? COLORS.semanticDanger
+    : isFocused
+      ? COLORS.brandPrimary
+      : COLORS.borderDefault;
+
+  const resolvedBgColor = editable ? COLORS.bgSurface : COLORS.bgSubtle;
+
   return (
     <View className={`w-full ${containerClassName}`.trim()}>
       <View className="flex-row items-center mb-1.5">
-        <Text className="font-inter-medium text-label-control text-primary">
+        <Text
+          className="font-inter-medium text-label-control text-primary"
+          style={styles.labelText}
+        >
           {label}
         </Text>
         {required ? (
-          <Text className="font-inter-semibold text-label-control text-semantic-danger ml-1">
+          <Text
+            className="font-inter-semibold text-label-control text-semantic-danger ml-1"
+            style={styles.requiredMark}
+          >
             *
           </Text>
         ) : null}
@@ -68,6 +82,13 @@ export function TextInputField({
 
       <View
         className={`min-h-[46px] rounded-[10px] border ${borderClass} ${bgClass} px-3.5 flex-row items-center`}
+        style={[
+          styles.fieldBox,
+          {
+            backgroundColor: resolvedBgColor,
+            borderColor: resolvedBorderColor,
+          },
+        ]}
       >
         {leftAdornment ? <View className="mr-2">{leftAdornment}</View> : null}
 
@@ -75,7 +96,9 @@ export function TextInputField({
           editable={editable}
           onFocus={handleFocus}
           onBlur={handleBlur}
-          placeholderTextColor={COLORS.textMuted}
+          placeholderTextColor="#94A3B8"
+          selectionColor={COLORS.brandPrimary}
+          cursorColor={COLORS.brandPrimary}
           accessibilityLabel={label}
           className="flex-1 font-sans text-body-regular text-primary py-2.5"
           style={[styles.input, style]}
@@ -89,11 +112,15 @@ export function TextInputField({
         <Text
           accessibilityLiveRegion="polite"
           className="font-inter-medium text-caption-meta text-semantic-danger mt-1.5"
+          style={styles.errorText}
         >
           {error}
         </Text>
       ) : helperText ? (
-        <Text className="font-sans text-caption-meta text-secondary mt-1.5">
+        <Text
+          className="font-sans text-caption-meta text-secondary mt-1.5"
+          style={styles.helperText}
+        >
           {helperText}
         </Text>
       ) : null}
@@ -102,8 +129,26 @@ export function TextInputField({
 }
 
 const styles = StyleSheet.create({
+  labelText: {
+    color: '#0F172A',
+  },
+  requiredMark: {
+    color: COLORS.semanticDanger,
+  },
+  fieldBox: {
+    minHeight: 46,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
   input: {
     fontFamily: FONTS.regular,
+    color: '#0F172A',
     minHeight: 44,
+  },
+  errorText: {
+    color: COLORS.semanticDanger,
+  },
+  helperText: {
+    color: COLORS.textSecondary,
   },
 });

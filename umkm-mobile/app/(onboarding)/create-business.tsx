@@ -22,56 +22,32 @@ import {
   Button,
   CurrencyInput,
   SectionCard,
-  TagBadge,
   TextInputField,
 } from '../../components/ui';
 import { useLogout } from '../../features/auth/hooks';
 import { useCreateBusiness } from '../../features/businesses/hooks';
 import { COLORS } from '../../lib/tokens';
-import { useAuthStore } from '../../stores/useAuthStore';
 import type { BusinessCategory } from '../../types/domain';
 
 interface CategoryOption {
   value: BusinessCategory;
   title: string;
-  examples: string;
   icon: LucideIcon;
 }
 
 const CATEGORY_ROWS: [CategoryOption[], CategoryOption[]] = [
   [
-    {
-      value: 'FNB',
-      title: 'Kuliner / F&B',
-      examples: 'Warung makan, kopi, bakery',
-      icon: UtensilsCrossed,
-    },
-    {
-      value: 'RETAIL',
-      title: 'Retail / Dagang',
-      examples: 'Kelontong, fesyen, reseller',
-      icon: ShoppingBag,
-    },
+    { value: 'FNB', title: 'Kuliner', icon: UtensilsCrossed },
+    { value: 'RETAIL', title: 'Retail', icon: ShoppingBag },
   ],
   [
-    {
-      value: 'SERVICE',
-      title: 'Jasa / Layanan',
-      examples: 'Laundry, bengkel, potong rambut',
-      icon: Wrench,
-    },
-    {
-      value: 'OTHER',
-      title: 'Lainnya',
-      examples: 'Produksi, agribisnis, umum',
-      icon: Briefcase,
-    },
+    { value: 'SERVICE', title: 'Jasa', icon: Wrench },
+    { value: 'OTHER', title: 'Lainnya', icon: Briefcase },
   ],
 ];
 
 export default function CreateFirstBusinessScreen() {
   const router = useRouter();
-  const user = useAuthStore((state) => state.user);
   const logoutMutation = useLogout();
   const createBusinessMutation = useCreateBusiness();
 
@@ -87,7 +63,7 @@ export default function CreateFirstBusinessScreen() {
   const handleLogout = async () => {
     try {
       await logoutMutation.mutateAsync();
-      router.replace('/(auth)/login');
+      router.replace('/(auth)/welcome');
     } catch {
       // Logout fallback handled by store clear
     }
@@ -115,29 +91,32 @@ export default function CreateFirstBusinessScreen() {
       const message =
         err instanceof Error
           ? err.message
-          : 'Gagal menyimpan profil UMKM. Silakan coba kembali.';
+          : 'Gagal menyimpan profil UMKM.';
       setFormError(message);
     }
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-canvas" edges={['top', 'bottom']}>
+    <SafeAreaView
+      className="flex-1 bg-canvas"
+      style={{ flex: 1, backgroundColor: COLORS.bgCanvas }}
+      edges={['top', 'bottom']}
+    >
       <KeyboardAvoidingView
         className="flex-1"
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <ScrollView
           className="flex-1 bg-canvas"
-          contentContainerClassName="px-4 pt-4 pb-10"
+          contentContainerClassName="px-4 pt-3 pb-10"
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          {/* Top Bar: Step Badge & Logout Action */}
-          <View className="flex-row items-center justify-between mb-3">
-            <TagBadge
-              label={user?.name ? `Akun: ${user.name}` : 'Langkah Awal'}
-              variant="brand"
-            />
+          {/* Header Row */}
+          <View className="flex-row items-center justify-between mb-4">
+            <Text className="font-inter-bold text-title-screen text-primary">
+              Buat Profil UMKM
+            </Text>
 
             <Pressable
               onPress={handleLogout}
@@ -159,16 +138,6 @@ export default function CreateFirstBusinessScreen() {
             </Pressable>
           </View>
 
-          {/* Header */}
-          <View className="mb-5">
-            <Text className="font-inter-bold text-title-screen text-primary">
-              Daftarkan UMKM Pertama Anda
-            </Text>
-            <Text className="font-sans text-body-regular text-secondary mt-1">
-              Profil ini menjadi dasar perhitungan titik impas (BEP), tolok ukur margin sehat, dan konteks analisis AI Advisor.
-            </Text>
-          </View>
-
           {formError ? (
             <View
               accessibilityLiveRegion="polite"
@@ -187,7 +156,7 @@ export default function CreateFirstBusinessScreen() {
             </View>
           ) : null}
 
-          {/* Section 1: Identity & 2x2 Category Grid */}
+          {/* Form Card */}
           <SectionCard className="mb-5">
             <View className="gap-4">
               <TextInputField
@@ -212,16 +181,16 @@ export default function CreateFirstBusinessScreen() {
               <View>
                 <View className="flex-row items-center mb-2">
                   <Text className="font-inter-medium text-label-control text-primary">
-                    Kategori Usaha
+                    Kategori
                   </Text>
                   <Text className="font-inter-semibold text-label-control text-semantic-danger ml-1">
                     *
                   </Text>
                 </View>
 
-                <View className="gap-3" accessibilityRole="radiogroup">
+                <View className="gap-2.5" accessibilityRole="radiogroup">
                   {CATEGORY_ROWS.map((row, rowIndex) => (
-                    <View key={`row-${rowIndex}`} className="flex-row gap-3">
+                    <View key={`row-${rowIndex}`} className="flex-row gap-2.5">
                       {row.map((option) => {
                         const isSelected = category === option.value;
                         const IconComponent = option.icon;
@@ -231,7 +200,7 @@ export default function CreateFirstBusinessScreen() {
                             key={option.value}
                             onPress={() => setCategory(option.value)}
                             accessibilityRole="radio"
-                            accessibilityLabel={`${option.title}, ${option.examples}`}
+                            accessibilityLabel={option.title}
                             accessibilityState={{ selected: isSelected }}
                             className="flex-1"
                           >
@@ -247,21 +216,15 @@ export default function CreateFirstBusinessScreen() {
                                     : null,
                                 ]}
                               >
-                                <View
-                                  className={`w-9 h-9 rounded-[8px] items-center justify-center mb-2.5 ${
-                                    isSelected ? 'bg-white/80' : 'bg-subtle'
-                                  }`}
-                                >
-                                  <IconComponent
-                                    size={18}
-                                    color={
-                                      isSelected
-                                        ? COLORS.brandPrimary
-                                        : COLORS.textSecondary
-                                    }
-                                    strokeWidth={2}
-                                  />
-                                </View>
+                                <IconComponent
+                                  size={18}
+                                  color={
+                                    isSelected
+                                      ? COLORS.brandPrimary
+                                      : COLORS.textSecondary
+                                  }
+                                  strokeWidth={2}
+                                />
 
                                 <Text
                                   className={`font-inter-semibold text-title-item ${
@@ -269,10 +232,6 @@ export default function CreateFirstBusinessScreen() {
                                   }`}
                                 >
                                   {option.title}
-                                </Text>
-
-                                <Text className="font-sans text-caption-meta text-secondary mt-0.5">
-                                  {option.examples}
                                 </Text>
                               </View>
                             )}
@@ -283,40 +242,23 @@ export default function CreateFirstBusinessScreen() {
                   ))}
                 </View>
               </View>
-            </View>
-          </SectionCard>
-
-          {/* Section 2: Initial Financial Context */}
-          <SectionCard className="mb-6">
-            <View className="gap-4">
-              <View>
-                <Text className="font-inter-semibold text-title-section text-primary">
-                  Konteks Finansial Awal
-                </Text>
-                <Text className="font-sans text-caption-meta text-secondary mt-0.5">
-                  Angka ini dapat Anda perbarui kapan saja melalui profil UMKM.
-                </Text>
-              </View>
 
               <CurrencyInput
-                label="Modal Awal (Opsional)"
+                label="Modal Awal"
                 value={initialCapital}
                 onChangeValue={setInitialCapital}
-                helperText="Biarkan 0 jika usaha sudah berjalan tanpa pencatatan modal awal."
               />
 
               <CurrencyInput
-                label="Estimasi Biaya Tetap Bulanan"
+                label="Biaya Tetap Bulanan"
                 value={monthlyFixedCost}
                 onChangeValue={setMonthlyFixedCost}
-                helperText="Total sewa tempat, listrik, air, internet, dan gaji tetap per bulan untuk hitung BEP."
               />
 
               <CurrencyInput
                 label="Target Omzet Bulanan"
                 value={monthlyRevenueTarget}
                 onChangeValue={setMonthlyRevenueTarget}
-                helperText="Target penjualan kotor per bulan sebagai acuan progres usaha."
               />
             </View>
           </SectionCard>
@@ -336,9 +278,13 @@ export default function CreateFirstBusinessScreen() {
 
 const styles = StyleSheet.create({
   categoryTile: {
-    minHeight: 104,
+    minHeight: 52,
     borderRadius: 10,
-    padding: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
   },
   categoryTileDefault: {
     borderWidth: 1,

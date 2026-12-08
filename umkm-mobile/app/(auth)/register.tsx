@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { AlertCircle, Eye, EyeOff, Store } from 'lucide-react-native';
+import { AlertCircle, ArrowLeft, Eye, EyeOff, Store } from 'lucide-react-native';
 import { Button, SectionCard, TextInputField } from '../../components/ui';
 import { useRegister } from '../../features/auth/hooks';
 import { COLORS } from '../../lib/tokens';
@@ -84,28 +84,63 @@ export default function RegisterScreen() {
     }
   };
 
+  const handleBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/(auth)/onboarding');
+    }
+  };
+
   return (
-    <SafeAreaView className="flex-1 bg-canvas" edges={['top', 'bottom']}>
+    <SafeAreaView
+      className="flex-1 bg-canvas"
+      style={{ flex: 1, backgroundColor: COLORS.bgCanvas }}
+      edges={['top', 'bottom']}
+    >
       <KeyboardAvoidingView
         className="flex-1"
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
+        {/* Top Back Bar */}
+        <View className="px-4 pt-2 pb-1">
+          <Pressable
+            onPress={handleBack}
+            accessibilityRole="button"
+            accessibilityLabel="Kembali ke halaman sebelumnya"
+            className="w-11 h-11 rounded-[10px] bg-surface border border-default items-center justify-center"
+            style={{
+              minWidth: 44,
+              minHeight: 44,
+              borderRadius: 10,
+              borderWidth: 1,
+              borderColor: COLORS.borderDefault,
+              backgroundColor: COLORS.bgSurface,
+            }}
+          >
+            {({ pressed }) => (
+              <ArrowLeft
+                size={20}
+                color={pressed ? COLORS.brandPrimary : COLORS.textPrimary}
+                strokeWidth={2}
+              />
+            )}
+          </Pressable>
+        </View>
+
         <ScrollView
           className="flex-1 bg-canvas"
-          contentContainerClassName="flex-grow justify-center px-4 py-8"
+          contentContainerClassName="flex-grow justify-center px-4 py-6"
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
           {/* Brand Header */}
-          <View className="mb-6">
-            <View className="w-12 h-12 rounded-[12px] bg-brand-soft border border-brand-soft-border items-center justify-center mb-4">
-              <Store size={24} color={COLORS.brandPrimary} strokeWidth={2} />
+          <View className="mb-5">
+            <View className="w-11 h-11 rounded-[10px] bg-brand-soft border border-brand-soft-border items-center justify-center mb-3">
+              <Store size={22} color={COLORS.brandPrimary} strokeWidth={2} />
             </View>
             <Text className="font-inter-bold text-title-screen text-primary">
-              Buat Akun BukuUsaha
-            </Text>
-            <Text className="font-sans text-body-regular text-secondary mt-1">
-              Satu akun dapat mengelola beberapa profil UMKM secara terpisah dan aman.
+              Daftar Akun
             </Text>
           </View>
 
@@ -259,7 +294,7 @@ export default function RegisterScreen() {
 
               <View className="pt-1">
                 <Button
-                  label="Daftar dan Lanjutkan"
+                  label="Daftar"
                   variant="primary"
                   fullWidth
                   loading={registerMutation.isPending}
@@ -268,35 +303,6 @@ export default function RegisterScreen() {
               </View>
             </View>
           </SectionCard>
-
-          {/* Footer Link to Login */}
-          <View className="mt-5 flex-row items-center justify-center flex-wrap">
-            <Text className="font-sans text-body-regular text-secondary">
-              Sudah memiliki akun?
-            </Text>
-            <Pressable
-              onPress={() => {
-                if (router.canGoBack()) {
-                  router.back();
-                } else {
-                  router.replace('/(auth)/login');
-                }
-              }}
-              accessibilityRole="button"
-              accessibilityLabel="Masuk ke Akun"
-              className="min-h-[44px] px-2 items-center justify-center rounded-[8px]"
-            >
-              {({ pressed }) => (
-                <Text
-                  className={`font-inter-semibold text-title-item ${
-                    pressed ? 'text-brand-dark' : 'text-brand-primary'
-                  }`}
-                >
-                  Masuk
-                </Text>
-              )}
-            </Pressable>
-          </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

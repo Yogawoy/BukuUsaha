@@ -1,22 +1,22 @@
 import React from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Sparkles } from 'lucide-react-native';
-import {
-  AppHeader,
-  BUSINESS_CATEGORY_SHORT_LABELS,
-} from '../../components/business';
-import { SectionCard, TagBadge } from '../../components/ui';
+import { AppHeader } from '../../components/business';
+import { EmptyState, SectionCard } from '../../components/ui';
 import { useActiveBusiness } from '../../features/businesses/hooks';
-import { formatIDR } from '../../lib/format';
-import { COLORS, FONTS } from '../../lib/tokens';
+import { COLORS } from '../../lib/tokens';
 
 export default function AdvisorTabShellScreen() {
   const { activeBusiness } = useActiveBusiness();
 
   return (
-    <SafeAreaView className="flex-1 bg-canvas" edges={['top']}>
-      <AppHeader title="AI Advisor" />
+    <SafeAreaView
+      className="flex-1 bg-canvas"
+      style={{ flex: 1, backgroundColor: COLORS.bgCanvas }}
+      edges={['top']}
+    >
+      <AppHeader />
 
       <ScrollView
         className="flex-1 bg-canvas"
@@ -24,50 +24,11 @@ export default function AdvisorTabShellScreen() {
         showsVerticalScrollIndicator={false}
       >
         <SectionCard>
-          <View className="flex-row items-center justify-between mb-3">
-            <View className="flex-row items-center gap-2.5 flex-1 pr-2">
-              <View className="w-10 h-10 rounded-[10px] bg-brand-soft border border-brand-soft-border items-center justify-center">
-                <Sparkles
-                  size={20}
-                  color={COLORS.brandPrimary}
-                  strokeWidth={2}
-                />
-              </View>
-              <View className="flex-1">
-                <Text
-                  className="font-inter-bold text-title-section text-primary"
-                  numberOfLines={1}
-                >
-                  AI Advisor: {activeBusiness?.name ?? 'UMKM Aktif'}
-                </Text>
-                <Text className="font-sans text-caption-meta text-secondary">
-                  Konsultan Bisnis Berbasis Konteks UMKM Aktif
-                </Text>
-              </View>
-            </View>
-
-            {activeBusiness ? (
-              <TagBadge
-                label={BUSINESS_CATEGORY_SHORT_LABELS[activeBusiness.category]}
-                variant="brand"
-              />
-            ) : null}
-          </View>
-
-          <Text className="font-sans text-body-regular text-secondary">
-            Ruang konsultasi AI terisolasi khusus untuk{' '}
-            <Text className="font-inter-semibold text-primary">
-              {activeBusiness?.name ?? 'usaha aktif'}
-            </Text>{' '}
-            dengan konteks biaya tetap{' '}
-            <Text
-              className="font-inter-semibold text-primary"
-              style={styles.tabularInline}
-            >
-              {formatIDR(activeBusiness?.monthlyFixedCost ?? 0)}
-            </Text>
-            /bulan akan dibangun penuh pada Stage 8.
-          </Text>
+          <EmptyState
+            icon={Sparkles}
+            title="AI Advisor"
+            description={`Tanyakan analisis laba, HPP, dan strategi untuk ${activeBusiness?.name ?? 'usaha Anda'}.`}
+          />
         </SectionCard>
       </ScrollView>
     </SafeAreaView>
@@ -79,9 +40,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 112,
-  },
-  tabularInline: {
-    fontFamily: FONTS.semibold,
-    fontVariant: ['tabular-nums'],
   },
 });

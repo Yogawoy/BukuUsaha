@@ -20,7 +20,6 @@ import {
 } from 'lucide-react-native';
 import {
   AppHeader,
-  BUSINESS_CATEGORY_FULL_LABELS,
   BUSINESS_CATEGORY_SHORT_LABELS,
   BusinessFormModal,
 } from '../../components/business';
@@ -109,12 +108,16 @@ export default function ProfileMultiUmkmScreen() {
 
   const handleLogout = async () => {
     await logoutMutation.mutateAsync();
-    router.replace('/(auth)/login');
+    router.replace('/(auth)/welcome');
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-canvas" edges={['top']}>
-      <AppHeader title="Profil & Usaha" />
+    <SafeAreaView
+      className="flex-1 bg-canvas"
+      style={{ flex: 1, backgroundColor: COLORS.bgCanvas }}
+      edges={['top']}
+    >
+      <AppHeader />
 
       <ScrollView
         className="flex-1 bg-canvas"
@@ -151,9 +154,8 @@ export default function ProfileMultiUmkmScreen() {
         {/* Daftar UMKM Saya */}
         <View className="mb-5">
           <SectionHeader
-            title="Daftar UMKM Saya"
-            subtitle="Data transaksi, produk HPP, dan AI terisolasi per usaha"
-            actionLabel="Tambah Baru"
+            title="Daftar UMKM"
+            actionLabel="Tambah"
             onActionPress={handleOpenCreateModal}
             className="mb-3"
           />
@@ -191,9 +193,6 @@ export default function ProfileMultiUmkmScreen() {
                         >
                           {business.name}
                         </Text>
-                        <Text className="font-sans text-caption-meta text-secondary mt-0.5">
-                          {BUSINESS_CATEGORY_FULL_LABELS[business.category]}
-                        </Text>
                       </View>
                     </View>
 
@@ -212,7 +211,7 @@ export default function ProfileMultiUmkmScreen() {
                   <View className="rounded-[10px] bg-subtle border border-default p-3 mt-3.5 gap-2">
                     <View className="flex-row items-center justify-between">
                       <Text className="font-sans text-caption-meta text-secondary">
-                        Biaya Tetap Bulanan
+                        Biaya Tetap
                       </Text>
                       <Text
                         className="font-inter-semibold text-label-control text-primary"
@@ -224,7 +223,7 @@ export default function ProfileMultiUmkmScreen() {
 
                     <View className="flex-row items-center justify-between">
                       <Text className="font-sans text-caption-meta text-secondary">
-                        Target Omzet Bulanan
+                        Target Omzet
                       </Text>
                       <Text
                         className="font-inter-semibold text-label-control text-primary"
@@ -236,7 +235,7 @@ export default function ProfileMultiUmkmScreen() {
 
                     <View className="flex-row items-center justify-between">
                       <Text className="font-sans text-caption-meta text-secondary">
-                        Modal Awal Tercatat
+                        Modal Awal
                       </Text>
                       <Text
                         className="font-inter-semibold text-label-control text-primary"

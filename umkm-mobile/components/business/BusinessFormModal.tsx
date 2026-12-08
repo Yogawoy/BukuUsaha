@@ -148,16 +148,9 @@ export function BusinessFormModal({
               <View className="w-10 h-1 rounded-[2px] bg-border-default self-center mb-3" />
 
               <View className="flex-row items-center justify-between">
-                <View className="flex-1 pr-3">
-                  <Text className="font-inter-bold text-title-section text-primary">
-                    {mode === 'edit' ? 'Edit Profil UMKM' : 'Tambah UMKM Baru'}
-                  </Text>
-                  <Text className="font-sans text-caption-meta text-secondary mt-0.5">
-                    {mode === 'edit'
-                      ? 'Perbarui identitas, biaya tetap, atau target omzet usaha ini.'
-                      : 'Setiap UMKM memiliki laporan dan riwayat AI terpisah.'}
-                  </Text>
-                </View>
+                <Text className="font-inter-bold text-title-section text-primary flex-1 pr-3">
+                  {mode === 'edit' ? 'Edit UMKM' : 'Tambah UMKM'}
+                </Text>
 
                 <Pressable
                   onPress={isSubmitting ? undefined : onClose}
@@ -252,21 +245,15 @@ export function BusinessFormModal({
                                       : null,
                                   ]}
                                 >
-                                  <View
-                                    className={`w-8 h-8 rounded-[8px] items-center justify-center mb-2 ${
-                                      isSelected ? 'bg-white/85' : 'bg-subtle'
-                                    }`}
-                                  >
-                                    <IconComponent
-                                      size={17}
-                                      color={
-                                        isSelected
-                                          ? COLORS.brandPrimary
-                                          : COLORS.textSecondary
-                                      }
-                                      strokeWidth={2}
-                                    />
-                                  </View>
+                                  <IconComponent
+                                    size={17}
+                                    color={
+                                      isSelected
+                                        ? COLORS.brandPrimary
+                                        : COLORS.textSecondary
+                                    }
+                                    strokeWidth={2}
+                                  />
 
                                   <Text
                                     className={`font-inter-semibold text-label-control ${
@@ -276,13 +263,6 @@ export function BusinessFormModal({
                                     }`}
                                   >
                                     {option.title}
-                                  </Text>
-
-                                  <Text
-                                    className="font-sans text-caption-meta text-secondary mt-0.5"
-                                    numberOfLines={1}
-                                  >
-                                    {option.examples}
                                   </Text>
                                 </View>
                               )}
@@ -301,10 +281,9 @@ export function BusinessFormModal({
                 />
 
                 <CurrencyInput
-                  label="Estimasi Biaya Tetap Bulanan"
+                  label="Biaya Tetap Bulanan"
                   value={monthlyFixedCost}
                   onChangeValue={setMonthlyFixedCost}
-                  helperText="Digunakan sebagai dasar perhitungan BEP bulanan."
                 />
 
                 <CurrencyInput
@@ -352,6 +331,11 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   sheetContainer: {
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    borderTopWidth: 1,
+    borderColor: COLORS.borderDefault,
     maxHeight: '90%',
   },
   scrollContent: {
@@ -360,9 +344,13 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
   },
   categoryCard: {
-    minHeight: 92,
+    minHeight: 50,
     borderRadius: 10,
-    padding: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   categoryCardDefault: {
     borderWidth: 1,

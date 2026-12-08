@@ -57,24 +57,21 @@ export function BusinessSwitcher({
 
         <View
           className="bg-surface rounded-t-2xl border-t border-default px-4 pt-3"
-          style={{
-            paddingBottom: Math.max(insets.bottom, 16) + 4,
-            maxHeight: '78%',
-          }}
+          style={[
+            styles.sheetSurface,
+            {
+              paddingBottom: Math.max(insets.bottom, 16) + 4,
+            },
+          ]}
         >
           {/* Handle Bar */}
           <View className="w-10 h-1 rounded-[2px] bg-border-default self-center mb-3" />
 
           {/* Sheet Title Row */}
           <View className="flex-row items-center justify-between pb-3 border-b border-default">
-            <View>
-              <Text className="font-inter-bold text-title-section text-primary">
-                Pilih Profil UMKM
-              </Text>
-              <Text className="font-sans text-caption-meta text-secondary mt-0.5">
-                Seluruh laporan dan sesi AI terisolasi sesuai UMKM aktif.
-              </Text>
-            </View>
+            <Text className="font-inter-bold text-title-section text-primary">
+              Pilih UMKM
+            </Text>
 
             <Pressable
               onPress={onClose}
@@ -199,6 +196,14 @@ const styles = StyleSheet.create({
   },
   backdropDismissArea: {
     flex: 1,
+  },
+  sheetSurface: {
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    borderTopWidth: 1,
+    borderColor: COLORS.borderDefault,
+    maxHeight: '78%',
   },
   listScroll: {
     maxHeight: 340,

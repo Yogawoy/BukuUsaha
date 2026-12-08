@@ -212,14 +212,28 @@ export function CurrencyInput({
 
   const bgClass = editable ? 'bg-surface' : 'bg-subtle';
 
+  const resolvedBorderColor = error
+    ? COLORS.semanticDanger
+    : isFocused
+      ? COLORS.brandPrimary
+      : COLORS.borderDefault;
+
+  const resolvedBgColor = editable ? COLORS.bgSurface : COLORS.bgSubtle;
+
   return (
     <View className={`w-full ${containerClassName}`.trim()}>
       <View className="flex-row items-center mb-1.5">
-        <Text className="font-inter-medium text-label-control text-primary">
+        <Text
+          className="font-inter-medium text-label-control text-primary"
+          style={styles.labelText}
+        >
           {label}
         </Text>
         {required ? (
-          <Text className="font-inter-semibold text-label-control text-semantic-danger ml-1">
+          <Text
+            className="font-inter-semibold text-label-control text-semantic-danger ml-1"
+            style={styles.requiredMark}
+          >
             *
           </Text>
         ) : null}
@@ -227,6 +241,13 @@ export function CurrencyInput({
 
       <View
         className={`min-h-[46px] rounded-[10px] border ${borderClass} ${bgClass} px-3.5 flex-row items-center`}
+        style={[
+          styles.fieldBox,
+          {
+            backgroundColor: resolvedBgColor,
+            borderColor: resolvedBorderColor,
+          },
+        ]}
       >
         <Text
           className="font-inter-semibold text-title-item text-secondary mr-2"
@@ -246,7 +267,9 @@ export function CurrencyInput({
           keyboardType="number-pad"
           inputMode="numeric"
           placeholder={placeholder}
-          placeholderTextColor={COLORS.textMuted}
+          placeholderTextColor="#94A3B8"
+          selectionColor={COLORS.brandPrimary}
+          cursorColor={COLORS.brandPrimary}
           accessibilityLabel={`${label} dalam Rupiah`}
           className="flex-1 font-inter-semibold text-title-section text-primary py-2.5"
           style={[styles.input, style]}
@@ -258,6 +281,7 @@ export function CurrencyInput({
         <Text
           accessibilityLiveRegion="polite"
           className="font-inter-medium text-caption-meta text-semantic-danger mt-1.5"
+          style={styles.errorText}
         >
           {error}
         </Text>
@@ -274,17 +298,34 @@ export function CurrencyInput({
 }
 
 const styles = StyleSheet.create({
+  labelText: {
+    color: '#0F172A',
+  },
+  requiredMark: {
+    color: COLORS.semanticDanger,
+  },
+  fieldBox: {
+    minHeight: 46,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
   prefix: {
     fontFamily: FONTS.semibold,
     fontVariant: ['tabular-nums'],
+    color: COLORS.textSecondary,
   },
   input: {
     fontFamily: FONTS.semibold,
     fontVariant: ['tabular-nums'],
+    color: '#0F172A',
     minHeight: 44,
+  },
+  errorText: {
+    color: COLORS.semanticDanger,
   },
   helperTabular: {
     fontFamily: FONTS.regular,
     fontVariant: ['tabular-nums'],
+    color: COLORS.textSecondary,
   },
 });
