@@ -1,73 +1,78 @@
 import React from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { ReceiptText } from 'lucide-react-native';
-import { AppHeader } from '../../components/business';
-import { EmptyState, HeroCard, SectionCard } from '../../components/ui';
-import { useActiveBusiness } from '../../features/businesses/hooks';
-import { formatIDR } from '../../lib/format';
-import { COLORS } from '../../lib/tokens';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
+import { LogOut } from 'lucide-react-native';
+import { useLogout } from '../../features/auth/hooks';
+import { COLORS, FONTS } from '../../lib/tokens';
 
 export default function HomeTabShellScreen() {
-  const { activeBusiness, isLoading } = useActiveBusiness();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const logoutMutation = useLogout();
 
-  if (isLoading || !activeBusiness) {
-    return (
-      <SafeAreaView
-        className="flex-1 bg-canvas items-center justify-center px-4"
-        style={{ flex: 1, backgroundColor: COLORS.bgCanvas }}
-      >
-        <ActivityIndicator size="small" color={COLORS.brandPrimary} />
-      </SafeAreaView>
-    );
-  }
+  const handleLogout = async () => {
+    await logoutMutation.mutateAsync();
+    router.replace('/(auth)/login');
+  };
 
   return (
-    <SafeAreaView
-      className="flex-1 bg-canvas"
-      style={{ flex: 1, backgroundColor: COLORS.bgCanvas }}
-      edges={['top']}
-    >
-      <AppHeader />
-
-      <ScrollView
-        className="flex-1 bg-canvas"
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
-        <View className="mb-5">
-          <HeroCard
-            label="Target Omzet Bulanan"
-            amount={activeBusiness.monthlyRevenueTarget}
-            metrics={[
-              {
-                label: 'Biaya Tetap',
-                value: formatIDR(activeBusiness.monthlyFixedCost),
-              },
-              {
-                label: 'Modal Awal',
-                value: formatIDR(activeBusiness.initialCapital),
-              },
-            ]}
-          />
-        </View>
-
-        <SectionCard>
-          <EmptyState
-            icon={ReceiptText}
-            title="Belum Ada Transaksi"
-            description="Ringkasan pemasukan dan pengeluaran akan tampil di sini."
-          />
-        </SectionCard>
-      </ScrollView>
-    </SafeAreaView>
+    <View style={[styles.canvas, { paddingTop: insets.top }]}>
+      <View style={styles.topRow}>
+        <Pressable
+          onPress={handleLogout}
+          disabled={logoutMutation.isPending}
+          accessibilityRole="button"
+          accessibilityLabel="Keluar akun"
+        >
+          {({ pressed }) => (
+            <View
+              style={[
+                styles.logoutButton,
+                pressed ? styles.logoutButtonPressed : null,
+              ]}
+            >
+              <LogOut size={16} color={COLORS.semanticDanger} strokeWidth={2} />
+              <Text style={styles.logoutText}>
+                {logoutMutation.isPending ? 'Keluar...' : 'Keluar'}
+              </Text>
+            </View>
+          )}
+        </Pressable>
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  scrollContent: {
+  canvas: {
+    flex: 1,
+    backgroundColor: COLORS.bgCanvas,
+    paddingBottom: 112,
+  },
+  topRow: {
     paddingHorizontal: 16,
     paddingTop: 8,
-    paddingBottom: 112,
+    alignItems: 'flex-end',
+  },
+  logoutButton: {
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  logoutButtonPressed: {
+    backgroundColor: '#EEF2F6',
+  },
+  logoutText: {
+    fontFamily: FONTS.semibold,
+    fontSize: 13,
+    lineHeight: 18,
+    color: COLORS.semanticDanger,
   },
 });

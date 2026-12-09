@@ -21,6 +21,26 @@ export function useLogin() {
   });
 }
 
+export function useDemoLogin() {
+  const queryClient = useQueryClient();
+  const setSession = useAuthStore((state) => state.setSession);
+  const clearActiveBusiness = useBusinessStore(
+    (state) => state.clearActiveBusiness
+  );
+
+  return useMutation({
+    mutationFn: () => repository.auth.loginDemo(),
+    onSuccess: async (session) => {
+      queryClient.clear();
+      await clearActiveBusiness();
+      await setSession(session);
+      await queryClient.invalidateQueries({
+        queryKey: queryKeys.businesses.all,
+      });
+    },
+  });
+}
+
 export function useRegister() {
   const queryClient = useQueryClient();
   const setSession = useAuthStore((state) => state.setSession);

@@ -305,9 +305,14 @@ const styles = StyleSheet.create({
     color: COLORS.semanticDanger,
   },
   fieldBox: {
-    minHeight: 46,
-    borderRadius: 10,
+    minHeight: 52,
+    borderRadius: 12,
     borderWidth: 1,
+    shadowColor: '#064E3B',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
   },
   prefix: {
     fontFamily: FONTS.semibold,

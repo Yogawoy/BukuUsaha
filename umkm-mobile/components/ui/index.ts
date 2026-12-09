@@ -1,6 +1,7 @@
 export * from './Button';
 export * from './CurrencyInput';
 export * from './EmptyState';
+export * from './FloatingLabelInput';
 export * from './HeroCard';
 export * from './SectionCard';
 export * from './SectionHeader';

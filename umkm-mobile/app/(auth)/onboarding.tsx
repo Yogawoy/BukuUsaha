@@ -1,7 +1,6 @@
-import React, { useRef, useState } from 'react';
+import React, { memo, useCallback, useMemo, useRef, useState } from 'react';
 import {
-  FlatList,
-  ListRenderItemInfo,
+  PanResponder,
   Pressable,
   StyleSheet,
   Text,
@@ -11,33 +10,70 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import {
-  Check,
-  ShoppingBag,
-  Sparkles,
-  UtensilsCrossed,
-  Wrench,
-} from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   Extrapolation,
   SharedValue,
+  cancelAnimation,
   interpolate,
   interpolateColor,
-  runOnJS,
-  useAnimatedScrollHandler,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
+  withSpring,
+  withTiming,
 } from 'react-native-reanimated';
-import Svg, { Defs, LinearGradient as SvgGradient, Path, Stop } from 'react-native-svg';
+import Svg, {
+  Circle,
+  Defs,
+  Ellipse,
+  G,
+  Line,
+  LinearGradient as SvgLinearGradient,
+  Path,
+  RadialGradient,
+  Stop,
+  SvgXml,
+} from 'react-native-svg';
+import {
+  CHAT_BOT_SVG,
+  MULTI_DEVICE_SVG,
+  SITE_STATS_SVG,
+} from '../../components/onboarding/storysetIllustrations';
+import { setHasSeenOnboarding } from '../../lib/onboardingStorage';
 import { COLORS, FONTS } from '../../lib/tokens';
 
-type PreviewVariant = 'multi-umkm' | 'hpp-bep' | 'ai-advisor';
+/**
+ * Silky critically-damped spring config (smooth acceleration on frame 1,
+ * continuous velocity on rapid taps or swipe release, zero bounce wobble).
+ */
+const SILKY_SPRING_CONFIG = {
+  mass: 1,
+  damping: 26,
+  stiffness: 145,
+  overshootClamping: false,
+  restDisplacementThreshold: 0.001,
+  restSpeedThreshold: 0.001,
+} as const;
+
+interface MeshOrbSpec {
+  cx: string;
+  cy: string;
+  rx: string;
+  ry: string;
+  color: string;
+  opacity: string;
+}
 
 interface OnboardingSlide {
-  id: PreviewVariant;
+  id: string;
   title: string;
   description: string;
+  svgXml: string;
+  svgWidthRatio: number;
+  meshColors: readonly [string, string, string, string];
+  topOrb: MeshOrbSpec;
+  bottomOrb: MeshOrbSpec;
 }
 
 const ONBOARDING_SLIDES: readonly OnboardingSlide[] = [
@@ -46,249 +82,536 @@ const ONBOARDING_SLIDES: readonly OnboardingSlide[] = [
     title: 'Kelola Banyak UMKM\ndalam Satu Akun',
     description:
       'Pisahkan pembukuan kuliner, retail, dan jasa tanpa laporan saling tercampur.',
+    svgXml: MULTI_DEVICE_SVG,
+    svgWidthRatio: 0.9,
+    meshColors: ['#C4E7DA', '#EAF6F1', '#F8FCFA', '#D6EFE5'],
+    topOrb: {
+      cx: '44',
+      cy: '92',
+      rx: '225',
+      ry: '190',
+      color: '#93D6BE',
+      opacity: '0.38',
+    },
+    bottomOrb: {
+      cx: '348',
+      cy: '772',
+      rx: '240',
+      ry: '205',
+      color: '#ACE1CE',
+      opacity: '0.42',
+    },
   },
   {
     id: 'hpp-bep',
     title: 'Hitung HPP, Margin\n& BEP Otomatis',
     description:
       'Ketahui modal per produk, harga jual aman, dan target balik modal secara akurat.',
+    svgXml: SITE_STATS_SVG,
+    svgWidthRatio: 0.96,
+    meshColors: ['#C1E3EC', '#E8F4F7', '#F8FBFC', '#D4EDE6'],
+    topOrb: {
+      cx: '346',
+      cy: '104',
+      rx: '230',
+      ry: '195',
+      color: '#8ED0E0',
+      opacity: '0.36',
+    },
+    bottomOrb: {
+      cx: '46',
+      cy: '766',
+      rx: '235',
+      ry: '200',
+      color: '#ABE0D1',
+      opacity: '0.4',
+    },
   },
   {
     id: 'ai-advisor',
     title: 'Konsultan Bisnis AI\nBerbasis Data Asli',
     description:
       'Analisis laba rugi dan rekomendasi strategi langsung dari catatan UMKM Anda.',
+    svgXml: CHAT_BOT_SVG,
+    svgWidthRatio: 0.9,
+    meshColors: ['#BEE6D6', '#E6F6EF', '#F8FCFA', '#D1EDE0'],
+    topOrb: {
+      cx: '195',
+      cy: '84',
+      rx: '245',
+      ry: '185',
+      color: '#88D3B8',
+      opacity: '0.37',
+    },
+    bottomOrb: {
+      cx: '336',
+      cy: '776',
+      rx: '245',
+      ry: '208',
+      color: '#AFE3CF',
+      opacity: '0.44',
+    },
   },
 ];
 
-function MultiUmkmPreviewCard() {
-  return (
-    <View style={styles.previewStack}>
-      {/* DESIGN.md Hero-First Hierarchy: 1 Deep Forest Emerald Hero Card */}
-      <LinearGradient
-        colors={[COLORS.brandPrimary, COLORS.brandDark]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.activeBusinessCard}
-      >
-        <View style={styles.businessHeaderRow}>
-          <View style={styles.activeIconBox}>
-            <UtensilsCrossed size={17} color={COLORS.white} strokeWidth={2} />
-          </View>
-
-          <View style={styles.businessTitleCol}>
-            <Text style={styles.activeBusinessName}>Kopi Senja</Text>
-            <Text style={styles.activeBusinessCategory}>Kuliner</Text>
-          </View>
-
-          <View style={styles.activeBadge}>
-            <Check size={12} color="#A7F3D0" strokeWidth={2.5} />
-            <Text style={styles.activeBadgeText}>Aktif</Text>
-          </View>
-        </View>
-
-        <View style={styles.activeMetricDivider} />
-
-        <View style={styles.activeMetricRow}>
-          <Text style={styles.activeMetricLabel}>Laba Bersih Bulan Ini</Text>
-          <Text style={styles.activeMetricValue}>Rp 8.450.000</Text>
-        </View>
-      </LinearGradient>
-
-      {/* DESIGN.md bg-surface (#FFFFFF) + border-default (#E2E8F0) Operational Rows */}
-      <View style={styles.surfaceListCard}>
-        <View style={styles.subtleIconBox}>
-          <ShoppingBag size={16} color={COLORS.textSecondary} strokeWidth={2} />
-        </View>
-        <Text style={styles.surfaceItemTitle}>Toko Berkah</Text>
-        <View style={styles.neutralTag}>
-          <Text style={styles.neutralTagText}>Retail</Text>
-        </View>
-      </View>
-
-      <View style={styles.surfaceListCard}>
-        <View style={styles.subtleIconBox}>
-          <Wrench size={16} color={COLORS.textSecondary} strokeWidth={2} />
-        </View>
-        <Text style={styles.surfaceItemTitle}>Laundry Bersih</Text>
-        <View style={styles.neutralTag}>
-          <Text style={styles.neutralTagText}>Jasa</Text>
-        </View>
-      </View>
-    </View>
-  );
-}
-
-function HppBepPreviewCard() {
-  return (
-    <View style={styles.previewStack}>
-      <View style={styles.whiteMainCard}>
-        <View style={styles.cardTopBetween}>
-          <View style={styles.flexShrinkCol}>
-            <Text style={styles.eyebrowText}>SIMULASI PRODUK</Text>
-            <Text style={styles.productTitleText}>Es Kopi Susu Aren</Text>
-          </View>
-
-          <View style={styles.positiveBadge}>
-            <Text style={styles.positiveBadgeText}>Margin +37,5%</Text>
-          </View>
-        </View>
-
-        <View style={styles.metricPairRow}>
-          <View style={styles.neutralMetricTile}>
-            <Text style={styles.tileLabelNeutral}>HPP / Unit</Text>
-            <Text style={styles.tileValueDark}>Rp 12.500</Text>
-          </View>
-
-          <View style={styles.brandSoftMetricTile}>
-            <Text style={styles.tileLabelBrand}>Harga Jual</Text>
-            <Text style={styles.tileValueBrand}>Rp 20.000</Text>
-          </View>
-        </View>
-
-        {/* Cost vs Profit Ratio Bar */}
-        <View style={styles.ratioSection}>
-          <View style={styles.ratioBarTrack}>
-            <View style={[styles.ratioSegmentCost, { flex: 625 }]} />
-            <View style={[styles.ratioSegmentProfit, { flex: 375 }]} />
-          </View>
-          <View style={styles.ratioLegendRow}>
-            <Text style={styles.ratioLegendText}>Modal 62,5%</Text>
-            <Text style={styles.ratioLegendProfit}>Laba Rp 7.500 / cup</Text>
-          </View>
-        </View>
-
-        <View style={styles.cardBottomStrip}>
-          <Text style={styles.bepLabel}>Titik Impas (BEP)</Text>
-          <Text style={styles.bepValue}>160 cup / bulan</Text>
-        </View>
-      </View>
-    </View>
-  );
-}
-
-function AiAdvisorPreviewCard() {
-  return (
-    <View style={styles.previewStack}>
-      {/* White Surface Trend Card (#FFFFFF + #E2E8F0 border + #10A37F brand-accent chart) */}
-      <View style={styles.trendSurfaceCard}>
-        <View>
-          <Text style={styles.tileLabelNeutral}>Tren Laba Bersih</Text>
-          <View style={styles.trendValueRow}>
-            <Text style={styles.trendMainAmount}>Rp 8.450.000</Text>
-            <View style={styles.positiveBadge}>
-              <Text style={styles.positiveBadgeText}>+14,2%</Text>
-            </View>
-          </View>
-        </View>
-
-        <Svg width={78} height={34} viewBox="0 0 78 34">
-          <Defs>
-            <SvgGradient id="sparkFill" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0%" stopColor={COLORS.brandAccent} stopOpacity="0.22" />
-              <Stop offset="100%" stopColor={COLORS.brandAccent} stopOpacity="0.0" />
-            </SvgGradient>
-          </Defs>
-          <Path
-            d="M2 28 L18 24 L34 25 L50 15 L64 11 L76 4 L76 32 L2 32 Z"
-            fill="url(#sparkFill)"
-          />
-          <Path
-            d="M2 28 L18 24 L34 25 L50 15 L64 11 L76 4"
-            fill="none"
-            stroke={COLORS.brandAccent}
-            strokeWidth={2.2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </Svg>
-      </View>
-
-      {/* DESIGN.md Proactive AI Insight Card: brand-soft (#E6F4EF) + brand-soft-border (#B7E4D5) */}
-      <View style={styles.aiInsightCard}>
-        <View style={styles.aiHeaderRow}>
-          <View style={styles.aiBadgeIcon}>
-            <Sparkles size={14} color={COLORS.white} strokeWidth={2.2} />
-          </View>
-          <Text style={styles.aiHeaderTitle}>Rekomendasi AI BukuUsaha</Text>
-        </View>
-
-        <Text style={styles.aiBodyCopy}>
-          Margin Kopi Susu stabil di 37,5%. Jaga biaya bahan baku di bawah Rp 9.000 per cup agar target laba bulan ini tercapai.
-        </Text>
-      </View>
-    </View>
-  );
-}
-
-interface SlideItemProps {
-  item: OnboardingSlide;
+interface SlideMeshLayerProps {
   index: number;
-  slideWidth: number;
-  scrollX: SharedValue<number>;
+  stepProgress: SharedValue<number>;
+  meshColors: readonly [string, string, string, string];
+  topOrb: MeshOrbSpec;
+  bottomOrb: MeshOrbSpec;
 }
 
-function OnboardingSlideItem({
-  item,
+const SlideMeshLayer = memo(function SlideMeshLayer({
   index,
-  slideWidth,
-  scrollX,
-}: SlideItemProps) {
-  const cardAnimatedStyle = useAnimatedStyle(() => {
+  stepProgress,
+  meshColors,
+  topOrb,
+  bottomOrb,
+}: SlideMeshLayerProps) {
+  const animatedOpacityStyle = useAnimatedStyle(() => {
     'worklet';
-    const safeWidth = slideWidth > 0 ? slideWidth : 1;
-    const inputRange = [
-      (index - 1) * safeWidth,
-      index * safeWidth,
-      (index + 1) * safeWidth,
-    ];
-
-    const scale = interpolate(
-      scrollX.value,
-      inputRange,
-      [0.93, 1, 0.93],
-      Extrapolation.CLAMP,
-    );
+    if (index === 0) {
+      return { opacity: 1 };
+    }
     const opacity = interpolate(
-      scrollX.value,
-      inputRange,
-      [0.3, 1, 0.3],
+      stepProgress.value,
+      [index - 1, index, index + 1],
+      [0, 1, 0],
       Extrapolation.CLAMP,
     );
-    const translateX = interpolate(
-      scrollX.value,
-      inputRange,
-      [-safeWidth * 0.08, 0, safeWidth * 0.08],
-      Extrapolation.CLAMP,
-    );
+    return { opacity };
+  });
 
+  const topOrbId = `meshTopOrb_${index}`;
+  const bottomOrbId = `meshBottomOrb_${index}`;
+
+  return (
+    <Animated.View
+      pointerEvents="none"
+      renderToHardwareTextureAndroid
+      shouldRasterizeIOS
+      style={[StyleSheet.absoluteFill, animatedOpacityStyle]}
+    >
+      <LinearGradient
+        colors={[meshColors[0], meshColors[1], meshColors[2], meshColors[3]]}
+        locations={[0, 0.38, 0.7, 1]}
+        start={{ x: 0.08, y: 0 }}
+        end={{ x: 0.92, y: 1 }}
+        style={StyleSheet.absoluteFill}
+      />
+
+      <Svg
+        width="100%"
+        height="100%"
+        viewBox="0 0 390 844"
+        preserveAspectRatio="none"
+        style={StyleSheet.absoluteFill}
+      >
+        <Defs>
+          <RadialGradient id={topOrbId} cx="50%" cy="50%" rx="50%" ry="50%">
+            <Stop
+              offset="0%"
+              stopColor={topOrb.color}
+              stopOpacity={topOrb.opacity}
+            />
+            <Stop offset="100%" stopColor={topOrb.color} stopOpacity="0" />
+          </RadialGradient>
+
+          <RadialGradient id={bottomOrbId} cx="50%" cy="50%" rx="50%" ry="50%">
+            <Stop
+              offset="0%"
+              stopColor={bottomOrb.color}
+              stopOpacity={bottomOrb.opacity}
+            />
+            <Stop offset="100%" stopColor={bottomOrb.color} stopOpacity="0" />
+          </RadialGradient>
+        </Defs>
+
+        <Ellipse
+          cx={topOrb.cx}
+          cy={topOrb.cy}
+          rx={topOrb.rx}
+          ry={topOrb.ry}
+          fill={`url(#${topOrbId})`}
+        />
+        <Ellipse
+          cx={bottomOrb.cx}
+          cy={bottomOrb.cy}
+          rx={bottomOrb.rx}
+          ry={bottomOrb.ry}
+          fill={`url(#${bottomOrbId})`}
+        />
+      </Svg>
+    </Animated.View>
+  );
+});
+
+const VERTICAL_GRID_XS = [36, 84, 132, 180, 228, 276, 324, 372, 420, 468, 516] as const;
+const HORIZONTAL_GRID_SPECS = [
+  { y: 48, opacity: '0.075' },
+  { y: 96, opacity: '0.068' },
+  { y: 144, opacity: '0.056' },
+  { y: 192, opacity: '0.042' },
+  { y: 240, opacity: '0.028' },
+  { y: 288, opacity: '0.014' },
+] as const;
+
+const FintechPanoramicPattern = memo(function FintechPanoramicPattern() {
+  return (
+    <Svg
+      width="100%"
+      height="100%"
+      viewBox="0 0 540 844"
+      preserveAspectRatio="xMidYMid slice"
+    >
+      <Defs>
+        <SvgLinearGradient id="vGridFade" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0%" stopColor="#0B6B4F" stopOpacity="0.08" />
+          <Stop offset="52%" stopColor="#0B6B4F" stopOpacity="0.04" />
+          <Stop offset="100%" stopColor="#0B6B4F" stopOpacity="0" />
+        </SvgLinearGradient>
+
+        <SvgLinearGradient id="topRibbonGrad" x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0%" stopColor="#10A37F" stopOpacity="0.16" />
+          <Stop offset="55%" stopColor="#0B6B4F" stopOpacity="0.06" />
+          <Stop offset="100%" stopColor="#0B6B4F" stopOpacity="0" />
+        </SvgLinearGradient>
+
+        <SvgLinearGradient id="bottomRibbonGrad" x1="0" y1="1" x2="1" y2="0">
+          <Stop offset="0%" stopColor="#0B6B4F" stopOpacity="0.15" />
+          <Stop offset="55%" stopColor="#10A37F" stopOpacity="0.05" />
+          <Stop offset="100%" stopColor="#10A37F" stopOpacity="0" />
+        </SvgLinearGradient>
+      </Defs>
+
+      <Path
+        d="M 270 -20 C 370 10, 460 95, 560 210 L 560 -20 Z"
+        fill="url(#topRibbonGrad)"
+      />
+      <Path
+        d="M -20 690 C 95 725, 195 785, 300 864 L -20 864 Z"
+        fill="url(#bottomRibbonGrad)"
+      />
+
+      <G>
+        {VERTICAL_GRID_XS.map((x) => (
+          <Line
+            key={`vg_${x}`}
+            x1={x}
+            y1="0"
+            x2={x}
+            y2="336"
+            stroke="url(#vGridFade)"
+            strokeWidth="1"
+          />
+        ))}
+        {HORIZONTAL_GRID_SPECS.map((row) => (
+          <Line
+            key={`hg_${row.y}`}
+            x1="0"
+            y1={row.y}
+            x2="540"
+            y2={row.y}
+            stroke="#0B6B4F"
+            strokeOpacity={row.opacity}
+            strokeWidth="1"
+          />
+        ))}
+
+        <Circle cx="84" cy="96" r="2.2" fill="#0B6B4F" fillOpacity="0.18" />
+        <Circle cx="228" cy="96" r="2.2" fill="#10A37F" fillOpacity="0.22" />
+        <Circle cx="372" cy="144" r="2.2" fill="#0B6B4F" fillOpacity="0.18" />
+        <Circle cx="468" cy="96" r="2.2" fill="#10A37F" fillOpacity="0.2" />
+        <Circle cx="132" cy="192" r="2" fill="#0B6B4F" fillOpacity="0.14" />
+
+        <Path
+          d="M 176 144 H 184 M 180 140 V 148"
+          stroke="#0B6B4F"
+          strokeOpacity="0.22"
+          strokeWidth="1.2"
+          strokeLinecap="round"
+        />
+        <Path
+          d="M 320 96 H 328 M 324 92 V 100"
+          stroke="#10A37F"
+          strokeOpacity="0.24"
+          strokeWidth="1.2"
+          strokeLinecap="round"
+        />
+        <Path
+          d="M 416 192 H 424 M 420 188 V 196"
+          stroke="#0B6B4F"
+          strokeOpacity="0.18"
+          strokeWidth="1.2"
+          strokeLinecap="round"
+        />
+      </G>
+
+      <G fill="none">
+        <Path
+          d="M -30 292 C 115 205, 275 348, 570 168"
+          stroke="#0B6B4F"
+          strokeOpacity="0.11"
+          strokeWidth="1.2"
+        />
+        <Path
+          d="M -30 312 C 130 222, 285 362, 570 192"
+          stroke="#10A37F"
+          strokeOpacity="0.14"
+          strokeWidth="1.1"
+        />
+        <Path
+          d="M -30 332 C 145 240, 295 376, 570 216"
+          stroke="#0B6B4F"
+          strokeOpacity="0.09"
+          strokeWidth="1"
+        />
+        <Path
+          d="M -30 138 C 160 225, 340 65, 570 152"
+          stroke="#10A37F"
+          strokeOpacity="0.09"
+          strokeWidth="1"
+          strokeDasharray="6 8"
+        />
+      </G>
+
+      <G fill="none">
+        <Path
+          d="M -30 742 C 155 692, 345 815, 570 726"
+          stroke="#0B6B4F"
+          strokeOpacity="0.085"
+          strokeWidth="1.1"
+        />
+        <Path
+          d="M -30 766 C 165 714, 355 832, 570 750"
+          stroke="#10A37F"
+          strokeOpacity="0.11"
+          strokeWidth="1"
+        />
+        <Path
+          d="M -30 790 C 175 736, 365 848, 570 774"
+          stroke="#0B6B4F"
+          strokeOpacity="0.07"
+          strokeWidth="1"
+        />
+      </G>
+    </Svg>
+  );
+});
+
+interface SharedPortalStageBackdropProps {
+  width: number;
+  height: number;
+  stepProgress: SharedValue<number>;
+}
+
+/**
+ * Hardware-rasterized rotating center portal behind the active SVG.
+ * Uses smooth C1-continuous cosine wave `(1 - cos(2 * pi * p)) * 0.5`
+ * so derivative is 0 at every resting step (zero kink at step boundaries).
+ */
+const SharedPortalStageBackdrop = memo(function SharedPortalStageBackdrop({
+  width,
+  height,
+  stepProgress,
+}: SharedPortalStageBackdropProps) {
+  const glowBloomStyle = useAnimatedStyle(() => {
+    'worklet';
+    const smoothPulse = (1 - Math.cos(stepProgress.value * Math.PI * 2)) * 0.5;
     return {
-      opacity,
-      transform: [{ translateX }, { scale }],
+      opacity: 0.88 + 0.12 * smoothPulse,
+      transform: [{ scale: 1 + 0.1 * smoothPulse }],
     };
   });
 
-  const titleAnimatedStyle = useAnimatedStyle(() => {
+  const orbitDialStyle = useAnimatedStyle(() => {
     'worklet';
-    const safeWidth = slideWidth > 0 ? slideWidth : 1;
-    const inputRange = [
-      (index - 1) * safeWidth,
-      index * safeWidth,
-      (index + 1) * safeWidth,
-    ];
+    const smoothPulse = (1 - Math.cos(stepProgress.value * Math.PI * 2)) * 0.5;
+    const rotateDeg = stepProgress.value * 64;
+    return {
+      transform: [
+        { scale: 1 + 0.07 * smoothPulse },
+        { rotate: `${rotateDeg}deg` },
+      ],
+    };
+  });
 
-    const opacity = interpolate(
-      scrollX.value,
-      inputRange,
-      [0.2, 1, 0.2],
-      Extrapolation.CLAMP,
-    );
-    const translateY = interpolate(
-      scrollX.value,
-      inputRange,
-      [10, 0, -10],
-      Extrapolation.CLAMP,
-    );
+  const floorContactStyle = useAnimatedStyle(() => {
+    'worklet';
+    const smoothPulse = (1 - Math.cos(stepProgress.value * Math.PI * 2)) * 0.5;
+    return {
+      opacity: 1 - 0.28 * smoothPulse,
+      transform: [{ scaleX: 1 - 0.16 * smoothPulse }],
+    };
+  });
+
+  const dialSize = Math.min(width, height);
+
+  return (
+    <View
+      pointerEvents="none"
+      style={[styles.sharedPortalContainer, { width, height }]}
+    >
+      <Animated.View
+        renderToHardwareTextureAndroid
+        shouldRasterizeIOS
+        style={[StyleSheet.absoluteFill, glowBloomStyle]}
+      >
+        <Svg width="100%" height="100%" viewBox="0 0 320 300">
+          <Defs>
+            <RadialGradient id="portalGlow" cx="50%" cy="48%" rx="48%" ry="46%">
+              <Stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.82" />
+              <Stop offset="52%" stopColor="#CDECE0" stopOpacity="0.42" />
+              <Stop offset="100%" stopColor="#EAF6F1" stopOpacity="0" />
+            </RadialGradient>
+          </Defs>
+          <Ellipse cx="160" cy="142" rx="150" ry="134" fill="url(#portalGlow)" />
+        </Svg>
+      </Animated.View>
+
+      <Animated.View
+        renderToHardwareTextureAndroid
+        shouldRasterizeIOS
+        style={[{ width: dialSize, height: dialSize }, orbitDialStyle]}
+      >
+        <Svg width="100%" height="100%" viewBox="0 0 300 300">
+          <Circle
+            cx="150"
+            cy="150"
+            r="122"
+            fill="none"
+            stroke="#0B6B4F"
+            strokeOpacity="0.12"
+            strokeWidth="1.1"
+            strokeDasharray="6 8"
+          />
+          <Circle
+            cx="150"
+            cy="150"
+            r="90"
+            fill="none"
+            stroke="#10A37F"
+            strokeOpacity="0.18"
+            strokeWidth="1.2"
+          />
+          <Path
+            d="M150 22 L154 28 L150 34 L146 28 Z"
+            fill="#10A37F"
+            fillOpacity="0.34"
+          />
+          <Path
+            d="M272 150 L266 154 L260 150 L266 146 Z"
+            fill="#0B6B4F"
+            fillOpacity="0.26"
+          />
+          <Circle cx="58" cy="72" r="4" fill="#10A37F" fillOpacity="0.28" />
+          <Circle cx="238" cy="232" r="4.5" fill="#0B6B4F" fillOpacity="0.22" />
+        </Svg>
+      </Animated.View>
+
+      <Animated.View
+        renderToHardwareTextureAndroid
+        shouldRasterizeIOS
+        style={[
+          styles.floorShadowWrapper,
+          { width: Math.min(260, width * 0.8) },
+          floorContactStyle,
+        ]}
+      >
+        <Svg width="100%" height="36" viewBox="0 0 260 36">
+          <Defs>
+            <RadialGradient id="portalFloor" cx="50%" cy="50%" rx="50%" ry="50%">
+              <Stop offset="0%" stopColor="#064E3B" stopOpacity="0.18" />
+              <Stop offset="65%" stopColor="#0B6B4F" stopOpacity="0.06" />
+              <Stop offset="100%" stopColor="#EAF6F1" stopOpacity="0" />
+            </RadialGradient>
+          </Defs>
+          <Ellipse cx="130" cy="18" rx="122" ry="15" fill="url(#portalFloor)" />
+        </Svg>
+      </Animated.View>
+    </View>
+  );
+});
+
+interface IllustrationGraphicProps {
+  xml: string;
+}
+
+const MemoizedStorysetSvg = memo(function MemoizedStorysetSvg({
+  xml,
+}: IllustrationGraphicProps) {
+  return <SvgXml xml={xml} width="100%" height="100%" />;
+});
+
+interface PinnedPortalSceneProps {
+  item: OnboardingSlide;
+  index: number;
+  stageWidth: number;
+  illustrationHeight: number;
+  stepProgress: SharedValue<number>;
+}
+
+/**
+ * Memoized & GPU-texture-cached scene:
+ * Zero React re-renders during page transitions, pure 2D GPU quad transforms
+ * (scale + translateY + opacity) for locked 60/120fps smoothness on Android & iOS.
+ */
+const PinnedPortalScene = memo(function PinnedPortalScene({
+  item,
+  index,
+  stageWidth,
+  illustrationHeight,
+  stepProgress,
+}: PinnedPortalSceneProps) {
+  const illustrationPortalStyle = useAnimatedStyle(() => {
+    'worklet';
+    const delta = stepProgress.value - index;
+
+    const opacity =
+      delta >= 0
+        ? interpolate(
+            delta,
+            [0, 0.28, 0.68],
+            [1, 0.62, 0],
+            Extrapolation.CLAMP,
+          )
+        : interpolate(
+            delta,
+            [-0.84, -0.35, 0],
+            [0, 0.68, 1],
+            Extrapolation.CLAMP,
+          );
+
+    const scale =
+      delta >= 0
+        ? interpolate(delta, [0, 0.74], [1, 1.11], Extrapolation.CLAMP)
+        : interpolate(delta, [-0.88, 0], [0.84, 1], Extrapolation.CLAMP);
+
+    const translateY =
+      delta >= 0
+        ? interpolate(delta, [0, 0.74], [0, -18], Extrapolation.CLAMP)
+        : interpolate(delta, [-0.88, 0], [22, 0], Extrapolation.CLAMP);
+
+    return {
+      opacity,
+      transform: [{ translateY }, { scale }],
+    };
+  });
+
+  const titlePortalStyle = useAnimatedStyle(() => {
+    'worklet';
+    const delta = stepProgress.value - index;
+
+    const opacity =
+      delta >= 0
+        ? interpolate(delta, [0, 0.56], [1, 0], Extrapolation.CLAMP)
+        : interpolate(delta, [-0.78, -0.06], [0, 1], Extrapolation.CLAMP);
+
+    const translateY =
+      delta >= 0
+        ? interpolate(delta, [0, 0.6], [0, -16], Extrapolation.CLAMP)
+        : interpolate(delta, [-0.8, 0], [18, 0], Extrapolation.CLAMP);
 
     return {
       opacity,
@@ -296,87 +619,87 @@ function OnboardingSlideItem({
     };
   });
 
-  const descriptionAnimatedStyle = useAnimatedStyle(() => {
+  const descriptionPortalStyle = useAnimatedStyle(() => {
     'worklet';
-    const safeWidth = slideWidth > 0 ? slideWidth : 1;
-    const inputRange = [
-      (index - 1) * safeWidth,
-      index * safeWidth,
-      (index + 1) * safeWidth,
-    ];
+    const delta = stepProgress.value - index;
 
-    const opacity = interpolate(
-      scrollX.value,
-      inputRange,
-      [0.2, 1, 0.2],
-      Extrapolation.CLAMP,
-    );
-    const translateX = interpolate(
-      scrollX.value,
-      inputRange,
-      [safeWidth * 0.14, 0, -safeWidth * 0.14],
-      Extrapolation.CLAMP,
-    );
+    const opacity =
+      delta >= 0
+        ? interpolate(delta, [0.04, 0.62], [1, 0], Extrapolation.CLAMP)
+        : interpolate(delta, [-0.66, 0], [0, 1], Extrapolation.CLAMP);
+
+    const translateY =
+      delta >= 0
+        ? interpolate(delta, [0.04, 0.64], [0, -13], Extrapolation.CLAMP)
+        : interpolate(delta, [-0.68, 0], [16, 0], Extrapolation.CLAMP);
 
     return {
       opacity,
-      transform: [{ translateX }],
+      transform: [{ translateY }],
     };
   });
 
+  const svgWidth = Math.min(350, Math.round(stageWidth * item.svgWidthRatio));
+
   return (
-    <View style={[styles.slideContainer, { width: slideWidth }]}>
-      <Animated.View style={[styles.previewStageWrapper, cardAnimatedStyle]}>
-        {item.id === 'multi-umkm' ? <MultiUmkmPreviewCard /> : null}
-        {item.id === 'hpp-bep' ? <HppBepPreviewCard /> : null}
-        {item.id === 'ai-advisor' ? <AiAdvisorPreviewCard /> : null}
-      </Animated.View>
+    <View pointerEvents="none" style={styles.pinnedSceneOverlay}>
+      <View
+        style={[
+          styles.illustrationStageSlot,
+          { height: illustrationHeight + 28 },
+        ]}
+      >
+        <Animated.View
+          renderToHardwareTextureAndroid
+          shouldRasterizeIOS
+          style={[
+            styles.svgForegroundWrapper,
+            { width: svgWidth, height: illustrationHeight },
+            illustrationPortalStyle,
+          ]}
+        >
+          <MemoizedStorysetSvg xml={item.svgXml} />
+        </Animated.View>
+      </View>
 
       <View style={styles.textBlock}>
-        <Animated.Text style={[styles.slideTitle, titleAnimatedStyle]}>
+        <Animated.Text style={[styles.slideTitle, titlePortalStyle]}>
           {item.title}
         </Animated.Text>
 
         <Animated.Text
-          style={[styles.slideDescription, descriptionAnimatedStyle]}
+          style={[styles.slideDescription, descriptionPortalStyle]}
         >
           {item.description}
         </Animated.Text>
       </View>
     </View>
   );
-}
+});
 
 interface ProgressBarSegmentProps {
   index: number;
-  slideWidth: number;
-  scrollX: SharedValue<number>;
+  stepProgress: SharedValue<number>;
 }
 
-function ProgressBarSegment({
+const ProgressBarSegment = memo(function ProgressBarSegment({
   index,
-  slideWidth,
-  scrollX,
+  stepProgress,
 }: ProgressBarSegmentProps) {
   const animatedSegmentStyle = useAnimatedStyle(() => {
     'worklet';
-    const safeWidth = slideWidth > 0 ? slideWidth : 1;
-    const inputRange = [
-      (index - 1) * safeWidth,
-      index * safeWidth,
-      (index + 1) * safeWidth,
-    ];
+    const inputRange = [index - 1, index, index + 1];
 
     const width = interpolate(
-      scrollX.value,
+      stepProgress.value,
       inputRange,
       [8, 28, 8],
       Extrapolation.CLAMP,
     );
     const backgroundColor = interpolateColor(
-      scrollX.value,
+      stepProgress.value,
       inputRange,
-      ['#CBD5E1', COLORS.brandPrimary, '#CBD5E1'],
+      ['#9EC2B5', COLORS.brandPrimary, '#9EC2B5'],
     );
 
     return {
@@ -390,70 +713,181 @@ function ProgressBarSegment({
       style={[styles.progressSegment, animatedSegmentStyle]}
     />
   );
-}
+});
 
 export default function OnboardingScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { width: windowWidth } = useWindowDimensions();
+  const reducedMotion = useReducedMotion();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
 
-  const flatListRef = useRef<FlatList<OnboardingSlide>>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
+  const targetIndexRef = useRef(0);
+  const dragStartProgressRef = useRef(0);
 
-  const slideWidth = windowWidth > 0 ? windowWidth : 360;
+  const stageWidth = windowWidth > 0 ? windowWidth : 360;
+  const illustrationHeight = Math.round(
+    Math.min(304, Math.max(216, windowHeight * 0.37)),
+  );
 
-  const scrollX = useSharedValue(0);
-  const activeSlideShared = useSharedValue(0);
+  const stepProgress = useSharedValue(0);
+  const ctaPressScale = useSharedValue(1);
 
-  const onScroll = useAnimatedScrollHandler({
-    onScroll: (event) => {
-      scrollX.value = event.contentOffset.x;
-      const safeWidth = slideWidth > 0 ? slideWidth : 1;
-      const rawIndex = Math.round(event.contentOffset.x / safeWidth);
-      const clampedIndex = Math.max(
+  const animateToStep = useCallback(
+    (nextIndex: number, initialVelocity = 0) => {
+      const clamped = Math.max(
         0,
-        Math.min(ONBOARDING_SLIDES.length - 1, rawIndex),
+        Math.min(ONBOARDING_SLIDES.length - 1, nextIndex),
       );
-      if (clampedIndex !== activeSlideShared.value) {
-        activeSlideShared.value = clampedIndex;
-        runOnJS(setCurrentIndex)(clampedIndex);
+
+      if (reducedMotion) {
+        stepProgress.value = withTiming(clamped, { duration: 150 });
+      } else {
+        // Start UI-thread spring FIRST before any JS state commit
+        stepProgress.value = withSpring(clamped, {
+          ...SILKY_SPRING_CONFIG,
+          velocity: initialVelocity,
+        });
+      }
+
+      if (targetIndexRef.current !== clamped) {
+        targetIndexRef.current = clamped;
+        setCurrentIndex(clamped);
       }
     },
+    [reducedMotion, stepProgress],
+  );
+
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, gesture) =>
+          Math.abs(gesture.dx) > 8 &&
+          Math.abs(gesture.dx) > Math.abs(gesture.dy),
+        onPanResponderGrant: () => {
+          cancelAnimation(stepProgress);
+          dragStartProgressRef.current = stepProgress.value;
+        },
+        onPanResponderMove: (_, gesture) => {
+          const dragSpan = Math.max(220, stageWidth * 0.78);
+          const rawNext = dragStartProgressRef.current - gesture.dx / dragSpan;
+          const maxIdx = ONBOARDING_SLIDES.length - 1;
+          // Soft rubber-band resistance at boundaries
+          let bounded = rawNext;
+          if (rawNext < 0) {
+            bounded = 0;
+          } else if (rawNext > maxIdx) {
+            bounded = maxIdx;
+          }
+          stepProgress.value = bounded;
+        },
+        onPanResponderRelease: (_, gesture) => {
+          const maxIdx = ONBOARDING_SLIDES.length - 1;
+          const dragSpan = Math.max(220, stageWidth * 0.78);
+          const progressVelocity = (-gesture.vx * 1000) / dragSpan;
+          let destination = Math.round(stepProgress.value);
+
+          if (gesture.vx < -0.28 || gesture.dx < -stageWidth * 0.2) {
+            destination = Math.min(
+              maxIdx,
+              Math.floor(dragStartProgressRef.current) + 1,
+            );
+          } else if (gesture.vx > 0.28 || gesture.dx > stageWidth * 0.2) {
+            destination = Math.max(
+              0,
+              Math.ceil(dragStartProgressRef.current) - 1,
+            );
+          }
+
+          animateToStep(
+            destination,
+            Math.max(-3.5, Math.min(3.5, progressVelocity)),
+          );
+        },
+        onPanResponderTerminate: () => {
+          animateToStep(Math.round(stepProgress.value), 0);
+        },
+      }),
+    [animateToStep, stageWidth, stepProgress],
+  );
+
+  const panoramicDepthStyle = useAnimatedStyle(() => {
+    'worklet';
+    const maxIdx = ONBOARDING_SLIDES.length - 1;
+    const translateY = interpolate(
+      stepProgress.value,
+      [0, maxIdx],
+      [0, -18],
+      Extrapolation.CLAMP,
+    );
+    const translateX = interpolate(
+      stepProgress.value,
+      [0, maxIdx],
+      [0, -36],
+      Extrapolation.CLAMP,
+    );
+
+    return {
+      transform: [{ translateX }, { translateY }],
+    };
+  });
+
+  const ctaAnimatedStyle = useAnimatedStyle(() => {
+    'worklet';
+    return {
+      transform: [{ scale: ctaPressScale.value }],
+    };
   });
 
   const isLastSlide = currentIndex === ONBOARDING_SLIDES.length - 1;
   const primaryLabel = isLastSlide ? 'Mulai' : 'Lanjut';
 
   const handleSkip = () => {
+    void setHasSeenOnboarding();
     router.push('/(auth)/login');
   };
 
   const handlePrimaryPress = () => {
-    if (isLastSlide) {
+    if (targetIndexRef.current >= ONBOARDING_SLIDES.length - 1) {
+      void setHasSeenOnboarding();
       router.push('/(auth)/login');
       return;
     }
 
-    const nextIndex = Math.min(ONBOARDING_SLIDES.length - 1, currentIndex + 1);
-    flatListRef.current?.scrollToOffset({
-      offset: nextIndex * slideWidth,
-      animated: true,
-    });
+    animateToStep(targetIndexRef.current + 1, 0);
   };
-
-  const renderSlide = ({ item, index }: ListRenderItemInfo<OnboardingSlide>) => (
-    <OnboardingSlideItem
-      item={item}
-      index={index}
-      slideWidth={slideWidth}
-      scrollX={scrollX}
-    />
-  );
 
   return (
     <View style={styles.root}>
       <StatusBar style="dark" />
 
+      {/* Layer 1: GPU-Cached Soft Mesh Mint-White Gradients */}
+      {ONBOARDING_SLIDES.map((slide, index) => (
+        <SlideMeshLayer
+          key={`mesh_${slide.id}`}
+          index={index}
+          stepProgress={stepProgress}
+          meshColors={slide.meshColors}
+          topOrb={slide.topOrb}
+          bottomOrb={slide.bottomOrb}
+        />
+      ))}
+
+      {/* Layer 2: GPU-Cached Fintech Architectural Pattern */}
+      <Animated.View
+        pointerEvents="none"
+        renderToHardwareTextureAndroid
+        shouldRasterizeIOS
+        style={[
+          styles.panoramicPatternWrapper,
+          { width: stageWidth + 48 },
+          panoramicDepthStyle,
+        ]}
+      >
+        <FintechPanoramicPattern />
+      </Animated.View>
+
+      {/* Layer 3: Foreground Interactive Content */}
       <View
         style={[
           styles.contentContainer,
@@ -486,7 +920,7 @@ export default function OnboardingScreen() {
                   {
                     color: pressed
                       ? COLORS.brandPrimary
-                      : COLORS.textSecondary,
+                      : '#334155',
                   },
                 ]}
               >
@@ -496,30 +930,40 @@ export default function OnboardingScreen() {
           </Pressable>
         </View>
 
-        {/* Horizontal Mini-UI Slides */}
-        <View style={styles.carouselWrapper}>
-          <Animated.FlatList
-            ref={flatListRef}
-            data={ONBOARDING_SLIDES}
-            keyExtractor={(item) => item.id}
-            renderItem={renderSlide}
-            horizontal
-            pagingEnabled
-            bounces={false}
-            overScrollMode="never"
-            showsHorizontalScrollIndicator={false}
-            scrollEventThrottle={16}
-            onScroll={onScroll}
-            style={styles.transparentList}
-            getItemLayout={(_, index) => ({
-              length: slideWidth,
-              offset: slideWidth * index,
-              index,
-            })}
-          />
+        {/* Pinned Non-Slide Depth Portal Stage */}
+        <View
+          style={styles.portalStageArea}
+          {...panResponder.panHandlers}
+        >
+          <View style={styles.sharedBackdropPositioner} pointerEvents="none">
+            <View
+              style={[
+                styles.illustrationStageSlot,
+                { height: illustrationHeight + 28 },
+              ]}
+            >
+              <SharedPortalStageBackdrop
+                width={Math.min(360, Math.round(stageWidth * 0.94))}
+                height={illustrationHeight + 28}
+                stepProgress={stepProgress}
+              />
+            </View>
+            <View style={styles.portalTextSpacer} />
+          </View>
+
+          {ONBOARDING_SLIDES.map((slide, index) => (
+            <PinnedPortalScene
+              key={slide.id}
+              item={slide}
+              index={index}
+              stageWidth={stageWidth}
+              illustrationHeight={illustrationHeight}
+              stepProgress={stepProgress}
+            />
+          ))}
         </View>
 
-        {/* Progress Bars & Primary CTA */}
+        {/* Clean Open Footer */}
         <View style={styles.footerContainer}>
           <View
             accessible
@@ -530,32 +974,45 @@ export default function OnboardingScreen() {
               <ProgressBarSegment
                 key={slide.id}
                 index={index}
-                slideWidth={slideWidth}
-                scrollX={scrollX}
+                stepProgress={stepProgress}
               />
             ))}
           </View>
 
-          <Pressable
-            onPress={handlePrimaryPress}
-            accessibilityRole="button"
-            accessibilityLabel={primaryLabel}
-          >
-            {({ pressed }) => (
-              <View
-                style={[
-                  styles.primaryCtaButton,
-                  {
-                    backgroundColor: pressed
-                      ? COLORS.brandDark
-                      : COLORS.brandPrimary,
-                  },
-                ]}
-              >
-                <Text style={styles.primaryCtaText}>{primaryLabel}</Text>
-              </View>
-            )}
-          </Pressable>
+          <Animated.View style={ctaAnimatedStyle}>
+            <Pressable
+              onPress={handlePrimaryPress}
+              onPressIn={() => {
+                ctaPressScale.value = withSpring(0.975, {
+                  damping: 18,
+                  stiffness: 320,
+                });
+              }}
+              onPressOut={() => {
+                ctaPressScale.value = withSpring(1, {
+                  damping: 16,
+                  stiffness: 280,
+                });
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={primaryLabel}
+            >
+              {({ pressed }) => (
+                <View
+                  style={[
+                    styles.primaryCtaButton,
+                    {
+                      backgroundColor: pressed
+                        ? COLORS.brandDark
+                        : COLORS.brandPrimary,
+                    },
+                  ]}
+                >
+                  <Text style={styles.primaryCtaText}>{primaryLabel}</Text>
+                </View>
+              )}
+            </Pressable>
+          </Animated.View>
         </View>
       </View>
     </View>
@@ -563,10 +1020,15 @@ export default function OnboardingScreen() {
 }
 
 const styles = StyleSheet.create({
-  /* DESIGN.md bg-canvas (#F6F8F9) */
   root: {
     flex: 1,
-    backgroundColor: COLORS.bgCanvas,
+    backgroundColor: '#EAF6F1',
+  },
+  panoramicPatternWrapper: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
   },
   contentContainer: {
     flex: 1,
@@ -583,7 +1045,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 16,
     letterSpacing: 0.6,
-    color: COLORS.textMuted,
+    color: '#475569',
     fontVariant: ['tabular-nums'],
   },
   skipButton: {
@@ -599,383 +1061,64 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 18,
   },
-  carouselWrapper: {
+  portalStageArea: {
     flex: 1,
+    justifyContent: 'center',
   },
-  transparentList: {
-    flex: 1,
-    backgroundColor: COLORS.bgCanvas,
-  },
-  slideContainer: {
-    flex: 1,
+  sharedBackdropPositioner: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 24,
+    paddingHorizontal: 20,
   },
-  previewStageWrapper: {
+  sharedPortalContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  floorShadowWrapper: {
+    position: 'absolute',
+    bottom: 6,
+    alignItems: 'center',
+  },
+  portalTextSpacer: {
+    height: 140,
+    marginTop: 22,
+  },
+  pinnedSceneOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 20,
+  },
+  illustrationStageSlot: {
     width: '100%',
-    maxWidth: 336,
-  },
-  previewStack: {
-    width: '100%',
-    gap: 10,
-  },
-
-  /* Slide 1: Hero Card (#0B6B4F -> #064E3B) + White Surface Cards (#FFFFFF) */
-  activeBusinessCard: {
-    borderRadius: 12,
-    padding: 16,
-    shadowColor: COLORS.textPrimary,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.12,
-    shadowRadius: 14,
-    elevation: 3,
-  },
-  businessHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  activeIconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
-    backgroundColor: 'rgba(255, 255, 255, 0.14)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  businessTitleCol: {
-    flex: 1,
-  },
-  activeBusinessName: {
-    fontFamily: FONTS.semibold,
-    fontSize: 15,
-    lineHeight: 20,
-    color: COLORS.white,
-  },
-  activeBusinessCategory: {
-    fontFamily: FONTS.regular,
-    fontSize: 12,
-    lineHeight: 16,
-    color: '#A7F3D0',
-    marginTop: 1,
-  },
-  activeBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-    backgroundColor: 'rgba(255, 255, 255, 0.16)',
-  },
-  activeBadgeText: {
-    fontFamily: FONTS.semibold,
-    fontSize: 11,
-    lineHeight: 15,
-    color: COLORS.white,
-  },
-  activeMetricDivider: {
-    height: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.14)',
-    marginVertical: 12,
-  },
-  activeMetricRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  activeMetricLabel: {
-    fontFamily: FONTS.regular,
-    fontSize: 12,
-    lineHeight: 16,
-    color: '#D1FAE5',
-  },
-  activeMetricValue: {
-    fontFamily: FONTS.bold,
-    fontSize: 15,
-    lineHeight: 20,
-    color: COLORS.white,
-    fontVariant: ['tabular-nums'],
-  },
-  surfaceListCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    backgroundColor: COLORS.bgSurface,
-    borderWidth: 1,
-    borderColor: COLORS.borderDefault,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    shadowColor: COLORS.textPrimary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 12,
-    elevation: 2,
-  },
-  subtleIconBox: {
-    width: 34,
-    height: 34,
-    borderRadius: 8,
-    backgroundColor: COLORS.bgSubtle,
+  svgForegroundWrapper: {
     alignItems: 'center',
     justifyContent: 'center',
   },
-  surfaceItemTitle: {
-    flex: 1,
-    fontFamily: FONTS.semibold,
-    fontSize: 14,
-    lineHeight: 19,
-    color: COLORS.textPrimary,
-  },
-  neutralTag: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    backgroundColor: COLORS.bgSubtle,
-  },
-  neutralTagText: {
-    fontFamily: FONTS.medium,
-    fontSize: 11,
-    lineHeight: 15,
-    color: COLORS.textSecondary,
-  },
-
-  /* Slide 2: Clean White Calculation Card (#FFFFFF + #E2E8F0) */
-  whiteMainCard: {
-    backgroundColor: COLORS.bgSurface,
-    borderWidth: 1,
-    borderColor: COLORS.borderDefault,
-    borderRadius: 12,
-    padding: 16,
-    shadowColor: COLORS.textPrimary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    elevation: 2,
-  },
-  cardTopBetween: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  flexShrinkCol: {
-    flex: 1,
-  },
-  eyebrowText: {
-    fontFamily: FONTS.semibold,
-    fontSize: 10,
-    lineHeight: 14,
-    letterSpacing: 0.6,
-    color: COLORS.textMuted,
-  },
-  productTitleText: {
-    fontFamily: FONTS.bold,
-    fontSize: 16,
-    lineHeight: 22,
-    color: COLORS.textPrimary,
-    marginTop: 2,
-  },
-  positiveBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-    backgroundColor: COLORS.brandSoft,
-    borderWidth: 1,
-    borderColor: COLORS.brandSoftBorder,
-  },
-  positiveBadgeText: {
-    fontFamily: FONTS.semibold,
-    fontSize: 11,
-    lineHeight: 15,
-    color: COLORS.semanticIncome,
-    fontVariant: ['tabular-nums'],
-  },
-  metricPairRow: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 14,
-  },
-  neutralMetricTile: {
-    flex: 1,
-    backgroundColor: COLORS.bgCanvas,
-    borderWidth: 1,
-    borderColor: COLORS.borderDefault,
-    borderRadius: 10,
-    padding: 12,
-  },
-  brandSoftMetricTile: {
-    flex: 1,
-    backgroundColor: COLORS.brandSoft,
-    borderWidth: 1,
-    borderColor: COLORS.brandSoftBorder,
-    borderRadius: 10,
-    padding: 12,
-  },
-  tileLabelNeutral: {
-    fontFamily: FONTS.medium,
-    fontSize: 11,
-    lineHeight: 15,
-    color: COLORS.textSecondary,
-  },
-  tileLabelBrand: {
-    fontFamily: FONTS.medium,
-    fontSize: 11,
-    lineHeight: 15,
-    color: COLORS.brandPrimary,
-  },
-  tileValueDark: {
-    fontFamily: FONTS.bold,
-    fontSize: 16,
-    lineHeight: 22,
-    color: COLORS.textPrimary,
-    marginTop: 4,
-    fontVariant: ['tabular-nums'],
-  },
-  tileValueBrand: {
-    fontFamily: FONTS.bold,
-    fontSize: 16,
-    lineHeight: 22,
-    color: COLORS.brandPrimary,
-    marginTop: 4,
-    fontVariant: ['tabular-nums'],
-  },
-  ratioSection: {
-    marginTop: 14,
-  },
-  ratioBarTrack: {
-    height: 8,
-    borderRadius: 4,
-    overflow: 'hidden',
-    flexDirection: 'row',
-    gap: 3,
-  },
-  ratioSegmentCost: {
-    backgroundColor: COLORS.bgSubtle,
-    borderRadius: 4,
-  },
-  ratioSegmentProfit: {
-    backgroundColor: COLORS.brandPrimary,
-    borderRadius: 4,
-  },
-  ratioLegendRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 6,
-  },
-  ratioLegendText: {
-    fontFamily: FONTS.regular,
-    fontSize: 11,
-    lineHeight: 15,
-    color: COLORS.textSecondary,
-    fontVariant: ['tabular-nums'],
-  },
-  ratioLegendProfit: {
-    fontFamily: FONTS.semibold,
-    fontSize: 11,
-    lineHeight: 15,
-    color: COLORS.brandPrimary,
-    fontVariant: ['tabular-nums'],
-  },
-  cardBottomStrip: {
-    marginTop: 12,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.borderDefault,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  bepLabel: {
-    fontFamily: FONTS.medium,
-    fontSize: 12,
-    lineHeight: 16,
-    color: COLORS.textSecondary,
-  },
-  bepValue: {
-    fontFamily: FONTS.bold,
-    fontSize: 13,
-    lineHeight: 18,
-    color: COLORS.textPrimary,
-    fontVariant: ['tabular-nums'],
-  },
-
-  /* Slide 3: White Trend Surface + brand-soft Proactive AI Insight Card */
-  trendSurfaceCard: {
-    backgroundColor: COLORS.bgSurface,
-    borderWidth: 1,
-    borderColor: COLORS.borderDefault,
-    borderRadius: 12,
-    padding: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    shadowColor: COLORS.textPrimary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 12,
-    elevation: 2,
-  },
-  trendValueRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 4,
-  },
-  trendMainAmount: {
-    fontFamily: FONTS.bold,
-    fontSize: 17,
-    lineHeight: 23,
-    color: COLORS.textPrimary,
-    fontVariant: ['tabular-nums'],
-  },
-  aiInsightCard: {
-    backgroundColor: COLORS.brandSoft,
-    borderWidth: 1,
-    borderColor: COLORS.brandSoftBorder,
-    borderRadius: 12,
-    padding: 16,
-  },
-  aiHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 9,
-  },
-  aiBadgeIcon: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
-    backgroundColor: COLORS.brandPrimary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  aiHeaderTitle: {
-    fontFamily: FONTS.semibold,
-    fontSize: 13,
-    lineHeight: 18,
-    color: COLORS.brandDark,
-  },
-  aiBodyCopy: {
-    marginTop: 10,
-    fontFamily: FONTS.medium,
-    fontSize: 13,
-    lineHeight: 20,
-    color: COLORS.textPrimary,
-  },
-
-  /* Shared Slide Copy & Footer */
   textBlock: {
     width: '100%',
+    height: 140,
     alignItems: 'center',
-    marginTop: 28,
+    justifyContent: 'flex-start',
+    marginTop: 22,
+    paddingHorizontal: 4,
   },
   slideTitle: {
     fontFamily: FONTS.bold,
-    fontSize: 24,
-    lineHeight: 32,
+    fontSize: 25,
+    lineHeight: 33,
     letterSpacing: -0.4,
     color: COLORS.textPrimary,
     textAlign: 'center',
@@ -985,7 +1128,7 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.regular,
     fontSize: 14,
     lineHeight: 21,
-    color: COLORS.textSecondary,
+    color: '#475569',
     textAlign: 'center',
     maxWidth: 300,
   },
@@ -1011,6 +1154,11 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
+    shadowColor: '#064E3B',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.18,
+    shadowRadius: 12,
+    elevation: 4,
   },
   primaryCtaText: {
     fontFamily: FONTS.semibold,

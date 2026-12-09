@@ -22,6 +22,7 @@ export interface ButtonProps extends Omit<PressableProps, 'style' | 'children'> 
   rightIcon?: ReactNode;
   className?: string;
   style?: StyleProp<ViewStyle>;
+  contentStyle?: StyleProp<ViewStyle>;
 }
 
 const VARIANT_CLASSES: Record<
@@ -69,6 +70,7 @@ export function Button({
   rightIcon,
   className = '',
   style,
+  contentStyle,
   onPress,
   ...rest
 }: ButtonProps) {
@@ -92,6 +94,7 @@ export function Button({
           } ${pressed && !isDisabled ? theme.pressed : theme.base} ${
             isDisabled ? 'opacity-55' : ''
           } ${className}`.trim()}
+          style={contentStyle}
         >
           {loading ? (
             <ActivityIndicator

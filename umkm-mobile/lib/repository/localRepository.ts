@@ -68,6 +68,7 @@ interface StoredUserRecord extends User {
 
 interface LocalDatabaseSchema {
   version: 1;
+  demoSeedClearedV2?: boolean;
   users: StoredUserRecord[];
   businesses: Business[];
   products: Product[];
@@ -79,6 +80,7 @@ interface LocalDatabaseSchema {
 function createEmptyDatabase(): LocalDatabaseSchema {
   return {
     version: 1,
+    demoSeedClearedV2: true,
     users: [],
     businesses: [],
     products: [],
@@ -86,6 +88,31 @@ function createEmptyDatabase(): LocalDatabaseSchema {
     chatSessions: [],
     chatMessages: [],
   };
+}
+
+function purgeUserOperationalData(db: LocalDatabaseSchema, userId: string): void {
+  const userBizIds = new Set(
+    db.businesses.filter((b) => b.userId === userId).map((b) => b.id)
+  );
+  if (userBizIds.size === 0) {
+    return;
+  }
+  const removedSessionIds = new Set(
+    db.chatSessions
+      .filter((s) => userBizIds.has(s.businessId))
+      .map((s) => s.id)
+  );
+  db.businesses = db.businesses.filter((b) => !userBizIds.has(b.id));
+  db.products = db.products.filter((p) => !userBizIds.has(p.businessId));
+  db.transactions = db.transactions.filter(
+    (t) => !userBizIds.has(t.businessId)
+  );
+  db.chatSessions = db.chatSessions.filter(
+    (s) => !userBizIds.has(s.businessId)
+  );
+  db.chatMessages = db.chatMessages.filter(
+    (m) => !removedSessionIds.has(m.sessionId)
+  );
 }
 
 let memoryDbCache: LocalDatabaseSchema | null = null;
@@ -157,8 +184,9 @@ async function readDb(): Promise<LocalDatabaseSchema> {
     }
 
     const parsed = JSON.parse(raw) as Partial<LocalDatabaseSchema>;
-    memoryDbCache = {
+    const hydratedDb: LocalDatabaseSchema = {
       version: 1,
+      demoSeedClearedV2: Boolean(parsed.demoSeedClearedV2),
       users: Array.isArray(parsed.users) ? parsed.users : [],
       businesses: Array.isArray(parsed.businesses) ? parsed.businesses : [],
       products: Array.isArray(parsed.products) ? parsed.products : [],
@@ -166,6 +194,22 @@ async function readDb(): Promise<LocalDatabaseSchema> {
       chatSessions: Array.isArray(parsed.chatSessions) ? parsed.chatSessions : [],
       chatMessages: Array.isArray(parsed.chatMessages) ? parsed.chatMessages : [],
     };
+
+    if (!hydratedDb.demoSeedClearedV2) {
+      const legacyDemoUser = hydratedDb.users.find(
+        (u) => u.email === 'demo@bukuusaha.id'
+      );
+      if (legacyDemoUser) {
+        purgeUserOperationalData(hydratedDb, legacyDemoUser.id);
+      }
+      hydratedDb.demoSeedClearedV2 = true;
+      await AsyncStorage.setItem(
+        LOCAL_DB_STORAGE_KEY,
+        JSON.stringify(hydratedDb)
+      );
+    }
+
+    memoryDbCache = hydratedDb;
     return memoryDbCache;
   } catch {
     memoryDbCache = createEmptyDatabase();
@@ -284,12 +328,28 @@ function buildDeterministicAssistantReply(
       business.monthlyRevenueTarget > 0
         ? Math.ceil(business.monthlyRevenueTarget / 30)
         : 0;
+    const stageAction =
+      business.businessStage === 'GROWING_MESSY'
+        ? 'Langkah pertama yang disarankan: buka menu Transaksi dan mulai catat pemasukan serta pengeluaran hari ini agar kas usaha langsung terpisah dari uang pribadi.'
+        : business.businessStage === 'SCALING_PROFIT'
+          ? 'Langkah pertama yang disarankan: masukkan daftar produk Anda di menu Kalkulator HPP untuk mengaudit produk dengan margin tertinggi dan terendah sebelum menyusun strategi profit.'
+          : 'Langkah pertama yang disarankan: buka menu Kalkulator untuk menghitung HPP produk pertama dan simulasi harga jual yang aman.';
+
+    const targetNote =
+      business.monthlyRevenueTarget > 0
+        ? `Target penjualan tercatat ${formatIDR(business.monthlyRevenueTarget)}/bulan (setara ${formatIDR(dailyTarget)}/hari)${
+            business.monthlyFixedCost > 0
+              ? ` dengan biaya tetap ${formatIDR(business.monthlyFixedCost)}/bulan`
+              : ''
+          }.`
+        : business.monthlyFixedCost > 0
+          ? `Biaya tetap bulanan tercatat ${formatIDR(business.monthlyFixedCost)}.`
+          : 'Anda juga dapat mengatur target penjualan bulanan kapan saja dari menu Profil.';
+
     const lines = [
       `Data operasional untuk ${business.name} masih dalam tahap awal (0 transaksi dan 0 produk HPP).`,
-      `Berdasarkan profil usaha Anda, biaya tetap bulanan tercatat ${formatIDR(business.monthlyFixedCost)} dengan target omzet ${formatIDR(business.monthlyRevenueTarget)}/bulan${
-        dailyTarget > 0 ? ` (setara ${formatIDR(dailyTarget)}/hari)` : ''
-      }.`,
-      'Langkah pertama yang disarankan: buka menu Kalkulator untuk mencatat rincian HPP produk utama agar kita dapat menghitung batas harga jual aman dan target unit BEP bulanan secara eksak.',
+      targetNote,
+      stageAction,
     ];
     return lines.join('\n\n');
   }
@@ -522,6 +582,35 @@ export const localRepository: AppRepository = {
       };
     },
 
+    async loginDemo(): Promise<AuthSession> {
+      return mutateDb((db) => {
+        const demoEmail = 'demo@bukuusaha.id';
+        const nowIso = new Date().toISOString();
+
+        let demoUser = db.users.find((u) => u.email === demoEmail);
+        if (!demoUser) {
+          demoUser = {
+            id: generateId('usr'),
+            name: 'Budi Santoso (Demo)',
+            email: demoEmail,
+            passwordDigest: hashPasswordLocal(demoEmail, 'demo123'),
+            createdAt: nowIso,
+            updatedAt: nowIso,
+          };
+          db.users.push(demoUser);
+        }
+
+        // Reset demo account data so it always starts fresh with 0 UMKM & 0 transactions like a brand-new account
+        purgeUserOperationalData(db, demoUser.id);
+        db.demoSeedClearedV2 = true;
+
+        return {
+          user: toPublicUser(demoUser),
+          token: createLocalToken(demoUser.id),
+        };
+      });
+    },
+
     async me(): Promise<User> {
       const db = await readDb();
       const record = requireAuthenticatedUser(db);
@@ -567,6 +656,7 @@ export const localRepository: AppRepository = {
           userId: user.id,
           name,
           category: input.category,
+          ...(input.businessStage ? { businessStage: input.businessStage } : {}),
           initialCapital: toSafeMoneyInt(input.initialCapital, 0),
           monthlyFixedCost: toSafeMoneyInt(input.monthlyFixedCost, 0),
           monthlyRevenueTarget: toSafeMoneyInt(input.monthlyRevenueTarget, 0),
@@ -597,6 +687,9 @@ export const localRepository: AppRepository = {
 
         if (input.category !== undefined) {
           business.category = input.category;
+        }
+        if (input.businessStage !== undefined) {
+          business.businessStage = input.businessStage;
         }
         if (input.initialCapital !== undefined) {
           business.initialCapital = toSafeMoneyInt(input.initialCapital, 0);

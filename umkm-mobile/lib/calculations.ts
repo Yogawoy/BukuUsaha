@@ -441,31 +441,62 @@ export function generateDeterministicInsights(
   if (summary.transactionCount === 0) {
     if (products.length === 0) {
       const dailyTarget = revenueTarget > 0 ? Math.ceil(revenueTarget / 30) : 0;
-      insights.push({
-        id: `insight-cold-setup-${business.id}-${summary.period}`,
-        businessId: business.id,
-        period: summary.period,
-        title: 'Mulai dari Kalkulasi HPP Produk Utama',
-        message:
-          fixedCost > 0
-            ? `${business.name} memiliki biaya tetap ${formatIDR(fixedCost)}/bulan. Tambahkan minimal 1 produk di Kalkulator HPP agar target BEP unit terhitung akurat.`
-            : `Belum ada transaksi ${periodLabel}. Tambahkan produk utama di Kalkulator HPP untuk menentukan harga jual dengan margin minimal ${formatPercent(benchmark.minGrossMargin)}.`,
-        severity: 'info',
-        suggestedPrompt: `Bantu saya menyusun HPP dan harga jual awal untuk ${business.name}`,
-        metricLabel: 'Target Margin Kotor',
-        metricValue: formatPercent(benchmark.minGrossMargin),
-        generatedAt: nowIso,
-      });
+
+      if (business.businessStage === 'GROWING_MESSY') {
+        insights.push({
+          id: `insight-cold-setup-${business.id}-${summary.period}`,
+          businessId: business.id,
+          period: summary.period,
+          title: 'Mulai Catat Kas Usaha Hari Ini',
+          message: `Belum ada transaksi ${periodLabel} untuk ${business.name}. Catat pemasukan dan pengeluaran hari ini di menu Transaksi agar kas usaha terpisah dari uang pribadi dan untung bersih langsung terlihat.`,
+          severity: 'info',
+          suggestedPrompt: `Bagaimana cara praktis memisahkan pencatatan kas harian untuk ${business.name}?`,
+          metricLabel: 'Target Margin Bersih',
+          metricValue: formatPercent(benchmark.minNetMargin),
+          generatedAt: nowIso,
+        });
+      } else if (business.businessStage === 'SCALING_PROFIT') {
+        insights.push({
+          id: `insight-cold-setup-${business.id}-${summary.period}`,
+          businessId: business.id,
+          period: summary.period,
+          title: 'Audit Margin Produk Tertinggi & Terendah',
+          message: `Masukkan daftar produk ${business.name} di menu Kalkulator HPP untuk mengaudit urutan margin tertinggi hingga terendah dibanding standar ${benchmark.label} (${formatPercent(benchmark.minGrossMargin)}).`,
+          severity: 'info',
+          suggestedPrompt: `Bantu saya mengaudit margin produk tertinggi dan terendah untuk ${business.name}`,
+          metricLabel: 'Standar Margin Kotor',
+          metricValue: formatPercent(benchmark.minGrossMargin),
+          generatedAt: nowIso,
+        });
+      } else {
+        insights.push({
+          id: `insight-cold-setup-${business.id}-${summary.period}`,
+          businessId: business.id,
+          period: summary.period,
+          title: 'Hitung HPP & Simulasi Harga Jual Pertama',
+          message:
+            fixedCost > 0
+              ? `${business.name} memiliki biaya tetap ${formatIDR(fixedCost)}/bulan. Hitung HPP dan simulasi harga jual produk pertama di menu Kalkulator agar target BEP unit terhitung akurat.`
+              : `Langkah awal untuk ${business.name}: buka menu Kalkulator untuk menghitung HPP produk pertama dan simulasi harga jual aman dengan margin minimal ${formatPercent(benchmark.minGrossMargin)}.`,
+          severity: 'info',
+          suggestedPrompt: `Bantu saya menghitung HPP dan simulasi harga jual produk pertama untuk ${business.name}`,
+          metricLabel: 'Target Margin Kotor',
+          metricValue: formatPercent(benchmark.minGrossMargin),
+          generatedAt: nowIso,
+        });
+      }
 
       if (revenueTarget > 0) {
         const fixedRatio = toSafePercent((fixedCost / revenueTarget) * 100, 1);
+        const ratioNote =
+          fixedCost > 0 ? ` (rasio biaya tetap ${formatPercent(fixedRatio)})` : '';
         insights.push({
           id: `insight-cold-target-${business.id}-${summary.period}`,
           businessId: business.id,
           period: summary.period,
           title: 'Estimasi Target Omzet Harian',
-          message: `Untuk mencapai target omzet ${formatIDR(revenueTarget)}/bulan, Anda membutuhkan rata-rata penjualan ${formatIDR(dailyTarget)}/hari (rasio biaya tetap ${formatPercent(fixedRatio)}).`,
-          severity: fixedRatio > 40 ? 'warning' : 'info',
+          message: `Untuk mencapai target omzet ${formatIDR(revenueTarget)}/bulan, Anda membutuhkan rata-rata penjualan ${formatIDR(dailyTarget)}/hari${ratioNote}.`,
+          severity: fixedCost > 0 && fixedRatio > 40 ? 'warning' : 'info',
           suggestedPrompt: `Bagaimana strategi mencapai target omzet ${formatIDR(revenueTarget)} per bulan?`,
           metricLabel: 'Target Harian',
           metricValue: formatIDR(dailyTarget),

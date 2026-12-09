@@ -1,5 +1,7 @@
 export type BusinessCategory = 'FNB' | 'RETAIL' | 'SERVICE' | 'OTHER';
 
+export type BusinessStage = 'STARTING' | 'GROWING_MESSY' | 'SCALING_PROFIT';
+
 export type TransactionType = 'INCOME' | 'EXPENSE';
 
 export type AnalyticsPeriod = 'day' | 'week' | 'month';
@@ -28,6 +30,7 @@ export interface Business {
   userId: string;
   name: string;
   category: BusinessCategory;
+  businessStage?: BusinessStage;
   initialCapital: number;
   monthlyFixedCost: number;
   monthlyRevenueTarget: number;
@@ -191,14 +194,16 @@ export interface LoginInput {
 export interface CreateBusinessInput {
   name: string;
   category: BusinessCategory;
+  businessStage?: BusinessStage;
   initialCapital?: number;
-  monthlyFixedCost: number;
-  monthlyRevenueTarget: number;
+  monthlyFixedCost?: number;
+  monthlyRevenueTarget?: number;
 }
 
 export interface UpdateBusinessInput {
   name?: string;
   category?: BusinessCategory;
+  businessStage?: BusinessStage;
   initialCapital?: number;
   monthlyFixedCost?: number;
   monthlyRevenueTarget?: number;

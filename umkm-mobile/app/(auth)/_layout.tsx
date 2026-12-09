@@ -11,7 +11,9 @@ export default function AuthLayout() {
     <Stack
       screenOptions={{
         headerShown: false,
-        contentStyle: { backgroundColor: COLORS.bgCanvas },
+        animation: 'fade',
+        animationDuration: 260,
+        contentStyle: { backgroundColor: '#EAF6F1' },
       }}
     >
       <Stack.Screen name="welcome" />
